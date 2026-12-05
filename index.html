@@ -772,7 +772,7 @@
         <span class="wallet-net-label">本月淨現金流 (收入 - 支出)</span>
         <span class="wallet-net-val" id="heroNet">$0</span>
       </div>
-      <div class="wallet-sub-grid">
+      <div class="wallet-sub-grid" style="grid-template-columns: repeat(4, 1fr);">
         <div class="wallet-sub-item">
           <span class="wallet-sub-label">本月收入</span>
           <span class="wallet-sub-val val-in" id="heroIncome">$0</span>
@@ -784,6 +784,10 @@
         <div class="wallet-sub-item" onclick="switchTab('settings')" style="cursor:pointer;">
           <span class="wallet-sub-label">💳 待繳卡費 ▸</span>
           <span class="wallet-sub-val val-warn" id="heroCreditDue">$0</span>
+        </div>
+        <div class="wallet-sub-item" onclick="switchTab('recurring')" style="cursor:pointer;">
+          <span class="wallet-sub-label">📌 待付款項 ▸</span>
+          <span class="wallet-sub-val val-warn" id="heroPayablesTotal">$0</span>
         </div>
       </div>
     </div>
@@ -947,19 +951,44 @@
       </div>
     </section>
 
-    <!-- ==================== 分頁 3：訂閱與週期支出 ==================== -->
+    <!-- ==================== 分頁 3：待付款項與週期支出 ==================== -->
     <section id="tab-recurring" class="tab-page">
       <div class="wallet-banner">
-        <div class="wallet-sub-grid" style="grid-template-columns:1fr 1fr;border-top:none;padding-top:0;">
+        <div class="wallet-sub-grid" style="grid-template-columns:repeat(3,1fr);border-top:none;padding-top:0;">
           <div class="wallet-sub-item">
-            <span class="wallet-sub-label">固定訂閱折合月支出</span>
-            <span class="wallet-sub-val val-out" style="font-size:18px;" id="recMonthlyTotal">$0 / 月</span>
+            <span class="wallet-sub-label">📌 待付款項總額</span>
+            <span class="wallet-sub-val val-warn" style="font-size:16px;" id="tabPayablesTotal">$0</span>
           </div>
           <div class="wallet-sub-item">
-            <span class="wallet-sub-label">固定訂閱折合年總額</span>
-            <span class="wallet-sub-val val-warn" style="font-size:18px;" id="recYearlyTotal">$0 / 年</span>
+            <span class="wallet-sub-label">固定訂閱 / 月</span>
+            <span class="wallet-sub-val val-out" style="font-size:16px;" id="recMonthlyTotal">$0</span>
+          </div>
+          <div class="wallet-sub-item">
+            <span class="wallet-sub-label">固定訂閱 / 年</span>
+            <span class="wallet-sub-val val-warn" style="font-size:16px;" id="recYearlyTotal">$0</span>
           </div>
         </div>
+      </div>
+
+      <!-- 📌 待付款項（已確認要付、但還沒付出去的帳） -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📌 待付款項（未出帳 · 不先扣餘額）</span>
+          <span class="tag tag-credit" id="payableCountLabel">0 筆待付</span>
+        </div>
+        <div class="form-row">
+          <input type="text" id="payTitle" class="input" placeholder="項目（例：水電費、代墊款）" />
+          <input type="number" inputmode="decimal" id="payAmount" class="input" placeholder="金額" />
+        </div>
+        <div class="form-row">
+          <input type="date" id="payDueDate" class="input" />
+          <select id="payCategorySelect"></select>
+        </div>
+        <div class="form-row" style="margin-bottom:10px;">
+          <input type="text" id="payNote" class="input" placeholder="備註（選填）" />
+          <button class="primary-cta" style="min-height:44px;font-size:14px;" onclick="addPayableItem()">＋ 加入待付</button>
+        </div>
+        <div class="tx-list" id="payableList"></div>
       </div>
 
       <div class="card">
@@ -1005,17 +1034,21 @@
     <section id="tab-settings" class="tab-page">
       <div class="wallet-banner">
         <div class="wallet-top">
-          <span class="wallet-net-label">扣除卡費後真實可用淨值</span>
+          <span class="wallet-net-label">扣除卡費與待付後自由可用淨值</span>
           <span class="wallet-net-val" id="totalTrueNetWorth">$0</span>
         </div>
-        <div class="wallet-sub-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="wallet-sub-grid" style="grid-template-columns:repeat(3,1fr);">
           <div class="wallet-sub-item">
-            <span class="wallet-sub-label">🏦 銀行+現金總額</span>
+            <span class="wallet-sub-label">🏦 銀行+現金</span>
             <span class="wallet-sub-val val-in" id="totalCashBankVal">$0</span>
           </div>
           <div class="wallet-sub-item">
-            <span class="wallet-sub-label">💳 信用卡未繳總額</span>
+            <span class="wallet-sub-label">💳 信用卡未繳</span>
             <span class="wallet-sub-val val-warn" id="totalCreditDebtVal">$0</span>
+          </div>
+          <div class="wallet-sub-item" onclick="switchTab('recurring')" style="cursor:pointer;">
+            <span class="wallet-sub-label">📌 待付款項 ▸</span>
+            <span class="wallet-sub-val val-warn" id="settingsPayablesVal">$0</span>
           </div>
         </div>
       </div>
@@ -1074,7 +1107,7 @@
     </button>
     <button class="nav-item" data-tab="recurring" onclick="switchTab('recurring')">
       <span class="nav-icon">🔁</span>
-      <span>訂閱週期</span>
+      <span>週期與待付</span>
     </button>
     <button class="nav-item" data-tab="settings" onclick="switchTab('settings')">
       <span class="nav-icon">🏦</span>
@@ -1228,6 +1261,47 @@
     </div>
   </div>
 
+  <!-- 7. 待付款項確認付款抽屜 -->
+  <div id="payPayableModal" class="sheet-backdrop" onclick="if(event.target===this)closeModal('payPayableModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">
+        <span id="payPayableTitle">✔ 確認付款並轉為支出</span>
+        <button class="clear-amt-btn" onclick="closeModal('payPayableModal')">✕</button>
+      </div>
+      <input type="hidden" id="payingPayableId" value="" />
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">選擇本次付款帳戶（現金/銀行扣餘額，信用卡累算卡費）：</div>
+      <select id="payPayableAccountSelect" style="margin-bottom:10px;"></select>
+      <div class="form-row" style="margin-bottom:14px;">
+        <input type="date" id="payPayableDate" class="input" />
+        <input type="number" inputmode="decimal" id="payPayableAmount" class="input" placeholder="實付金額" />
+      </div>
+      <button class="primary-cta" onclick="confirmPayPayable()">確認付款（自動入帳並扣餘額）</button>
+    </div>
+  </div>
+
+  <!-- 8. 修改待付款項抽屜 -->
+  <div id="payableEditModal" class="sheet-backdrop" onclick="if(event.target===this)closeModal('payableEditModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">
+        <span>📌 修改待付款項</span>
+        <button class="clear-amt-btn" onclick="closeModal('payableEditModal')">✕</button>
+      </div>
+      <input type="hidden" id="editPayableId" value="" />
+      <div class="form-row">
+        <input type="text" id="editPayableTitle" class="input" placeholder="項目名稱" />
+        <input type="number" inputmode="decimal" id="editPayableAmount" class="input" placeholder="金額" />
+      </div>
+      <div class="form-row">
+        <input type="date" id="editPayableDueDate" class="input" />
+        <select id="editPayableCategory"></select>
+      </div>
+      <input type="text" id="editPayableNote" class="input" placeholder="備註（選填）" style="margin-bottom:14px;" />
+      <button class="primary-cta" onclick="saveEditedPayable()">儲存待付款項修改</button>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'POCKET_LEDGER_STATE_V2';
     const LEGACY_KEY = 'POCKET_LEDGER_STATE_V1';
@@ -1273,6 +1347,7 @@
       accounts: [],
       presets: [],
       recurring: [],
+      payables: [],
       gasUrl: DEFAULT_GAS_URL,
       lastSyncAt: ''
     };
@@ -1319,6 +1394,7 @@
           state.accounts = Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : DEFAULT_ACCOUNTS;
           state.presets = Array.isArray(parsed.presets) ? parsed.presets : DEFAULT_PRESETS;
           state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
+          state.payables = Array.isArray(parsed.payables) ? parsed.payables : [];
           state.gasUrl = parsed.gasUrl || DEFAULT_GAS_URL;
           state.lastSyncAt = parsed.lastSyncAt || '';
         } else {
@@ -2026,6 +2102,140 @@
       saveState(true);
     }
 
+    // ==================== 待付款項 (Payables) ====================
+    function addPayableItem() {
+      const title = document.getElementById('payTitle').value.trim();
+      const amount = Number(document.getElementById('payAmount').value);
+      const dueDate = document.getElementById('payDueDate').value || '';
+      const category = document.getElementById('payCategorySelect').value || '其他支出';
+      const note = document.getElementById('payNote').value.trim();
+
+      if (!title || !amount || amount <= 0) {
+        showToast('⚠️ 請填寫待付項目名稱與金額');
+        return;
+      }
+
+      state.payables.unshift({
+        id: 'pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        title,
+        category,
+        amount,
+        dueDate,
+        note,
+        status: 'pending',
+        paidAt: '',
+        paidAccountId: '',
+        updatedAt: new Date().toISOString()
+      });
+
+      document.getElementById('payTitle').value = '';
+      document.getElementById('payAmount').value = '';
+      document.getElementById('payDueDate').value = '';
+      document.getElementById('payNote').value = '';
+      saveState(true);
+      showToast(`📌 已加入待付款項：${title} ${formatMoney(amount)}`);
+    }
+
+    function deletePayableItem(id) {
+      state.payables = state.payables.filter(p => p.id !== id);
+      saveState(true);
+      showToast('🗑️ 已移除待付款項');
+    }
+
+    function openPayableEditModal(id) {
+      const p = state.payables.find(x => x.id === id);
+      if (!p) return;
+
+      document.getElementById('editPayableId').value = p.id;
+      document.getElementById('editPayableTitle').value = p.title || '';
+      document.getElementById('editPayableAmount').value = p.amount || '';
+      document.getElementById('editPayableDueDate').value = p.dueDate ? String(p.dueDate).slice(0, 10) : '';
+      document.getElementById('editPayableNote').value = p.note || '';
+      fillCategorySelect(document.getElementById('editPayableCategory'), 'expense', p.category || '其他支出');
+
+      openModal('payableEditModal');
+      setTimeout(() => document.getElementById('editPayableAmount').focus(), 100);
+    }
+
+    function saveEditedPayable() {
+      const id = document.getElementById('editPayableId').value;
+      const p = state.payables.find(x => x.id === id);
+      if (!p) return;
+
+      const title = document.getElementById('editPayableTitle').value.trim();
+      const amount = Number(document.getElementById('editPayableAmount').value);
+      const dueDate = document.getElementById('editPayableDueDate').value || '';
+      const category = document.getElementById('editPayableCategory').value || '其他支出';
+      const note = document.getElementById('editPayableNote').value.trim();
+
+      if (!title || !amount || amount <= 0) {
+        showToast('⚠️ 請填寫名稱與有效金額');
+        return;
+      }
+
+      p.title = title;
+      p.amount = amount;
+      p.dueDate = dueDate;
+      p.category = category;
+      p.note = note;
+      p.updatedAt = new Date().toISOString();
+
+      closeModal('payableEditModal');
+      saveState(true);
+      showToast('✅ 已更新待付款項');
+    }
+
+    function openPayPayableModal(id) {
+      const p = state.payables.find(x => x.id === id);
+      if (!p) return;
+
+      document.getElementById('payingPayableId').value = p.id;
+      document.getElementById('payPayableTitle').textContent = `✔ 付款結清【${p.title}】`;
+      fillAccountSelect(document.getElementById('payPayableAccountSelect'), currentAccountId);
+      document.getElementById('payPayableDate').value = todayISO();
+      document.getElementById('payPayableAmount').value = p.amount;
+      openModal('payPayableModal');
+    }
+
+    function confirmPayPayable() {
+      const id = document.getElementById('payingPayableId').value;
+      const p = state.payables.find(x => x.id === id);
+      if (!p) return;
+
+      const acctId = document.getElementById('payPayableAccountSelect').value || currentAccountId;
+      const payDate = document.getElementById('payPayableDate').value || todayISO();
+      const amt = Number(document.getElementById('payPayableAmount').value);
+      if (!amt || amt <= 0) {
+        showToast('⚠️ 請輸入實付金額');
+        return;
+      }
+
+      // 1. 產生正式支出流水並連動帳戶餘額
+      state.transactions.unshift({
+        id: 'tx_pay_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        date: payDate,
+        type: 'expense',
+        category: p.category || '其他支出',
+        amount: amt,
+        accountId: acctId,
+        toAccountId: '',
+        note: `[待付結清] ${p.title}${p.note ? ' · ' + p.note : ''}`,
+        source: 'payable',
+        updatedAt: new Date().toISOString()
+      });
+      applyAccountDelta(acctId, 'expense', amt, false);
+
+      // 2. 標記待付款項為已結清
+      p.status = 'paid';
+      p.paidAt = payDate;
+      p.paidAccountId = acctId;
+      p.updatedAt = new Date().toISOString();
+
+      closeModal('payPayableModal');
+      saveState(true);
+      showToast(`✔ 已付款 ${formatMoney(amt)}，轉為正式支出`);
+    }
+
     // 統計與互動日曆
     function setStatsPeriod(p) {
       statsPeriod = p;
@@ -2086,6 +2296,7 @@
                 <span>${t.category}</span>
                 <span class="tag ${isCard ? 'tag-credit' : ''}">${acct.name}</span>
                 ${t.source === 'recurring' ? '<span class="tag">週期</span>' : ''}
+                ${t.source === 'payable' ? '<span class="tag">待付結清</span>' : ''}
               </div>
               <div class="tx-sub">${t.note ? t.note : String(t.date).slice(0, 10)}</div>
             </div>
@@ -2292,11 +2503,15 @@
 
       const cashTotal = state.accounts.filter(a => a.kind !== 'credit').reduce((s, a) => s + (Number(a.balance) || 0), 0);
       const creditDueTotal = state.accounts.filter(a => a.kind === 'credit').reduce((s, a) => s + (Number(a.balance) || 0), 0);
+      const pendingPayables = state.payables.filter(p => p.status !== 'paid');
+      const paidPayables = state.payables.filter(p => p.status === 'paid').slice(0, 5);
+      const payablesTotal = pendingPayables.reduce((s, p) => s + (Number(p.amount) || 0), 0);
 
       document.getElementById('heroIncome').textContent = formatMoney(mIn);
       document.getElementById('heroExpense').textContent = formatMoney(mOut);
       document.getElementById('heroNet').textContent = formatMoney(mIn - mOut);
       document.getElementById('heroCreditDue').textContent = formatMoney(creditDueTotal);
+      document.getElementById('heroPayablesTotal').textContent = formatMoney(payablesTotal);
 
       renderPresetStrip();
       renderAccountSelector();
@@ -2349,6 +2564,66 @@
         }).join('');
       }
 
+      // 待付款項渲染
+      const payCatSel = document.getElementById('payCategorySelect');
+      if (payCatSel && payCatSel.options.length === 0) {
+        fillCategorySelect(payCatSel, 'expense', '日常');
+      }
+      document.getElementById('tabPayablesTotal').textContent = formatMoney(payablesTotal);
+      document.getElementById('payableCountLabel').textContent = `${pendingPayables.length} 筆待付`;
+
+      const payEl = document.getElementById('payableList');
+      if (pendingPayables.length === 0 && paidPayables.length === 0) {
+        payEl.innerHTML = `<div style="font-size:12px;color:var(--muted);">目前沒有待付款項 🎉</div>`;
+      } else {
+        const pendingHtml = pendingPayables.map(p => `
+          <div class="tx-item">
+            <div class="tx-left" style="cursor:pointer;flex:1;"
+              onclick="if(!lpFired)openPayableEditModal('${p.id}')"
+              ontouchstart="startLongPress(()=>openPayableEditModal('${p.id}'))"
+              ontouchend="cancelLongPress()"
+              ontouchmove="cancelLongPress()"
+              oncontextmenu="event.preventDefault();openPayableEditModal('${p.id}')">
+              <div class="tx-avatar">${getCategoryIcon(p.category)}</div>
+              <div class="tx-info">
+                <div class="tx-title">
+                  <span>${p.title}</span>
+                  <span class="tag tag-credit">${p.category}</span>
+                </div>
+                <div class="tx-sub">${p.dueDate ? '到期 ' + String(p.dueDate).slice(0, 10) : '未設到期日'}${p.note ? ' · ' + p.note : ''}</div>
+              </div>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amt val-warn">${formatMoney(p.amount)}</span>
+              <button class="btn-pill" style="background:var(--income-soft);color:var(--income);border-color:rgba(16,185,129,0.4);" onclick="openPayPayableModal('${p.id}')">✔ 付款</button>
+              <button class="icon-del-btn" onclick="openPayableEditModal('${p.id}')" title="修改">✎</button>
+              <button class="icon-del-btn" onclick="deletePayableItem('${p.id}')" title="刪除">✕</button>
+            </div>
+          </div>
+        `).join('');
+
+        const paidHtml = paidPayables.map(p => `
+          <div class="tx-item" style="opacity:0.55;">
+            <div class="tx-left">
+              <div class="tx-avatar">✅</div>
+              <div class="tx-info">
+                <div class="tx-title">
+                  <span style="text-decoration:line-through;">${p.title}</span>
+                  <span class="tag" style="color:var(--income);">已結清</span>
+                </div>
+                <div class="tx-sub">已於 ${String(p.paidAt || '').slice(0, 10)} 付款</div>
+              </div>
+            </div>
+            <div class="tx-right">
+              <span class="tx-amt" style="color:var(--muted);">${formatMoney(p.amount)}</span>
+              <button class="icon-del-btn" onclick="deletePayableItem('${p.id}')" title="移除紀錄">✕</button>
+            </div>
+          </div>
+        `).join('');
+
+        payEl.innerHTML = pendingHtml + paidHtml;
+      }
+
       // 週期訂閱
       const recSelect = document.getElementById('recAccountSelect');
       if (recSelect) {
@@ -2362,8 +2637,8 @@
         else if (r.cycle === 'quarterly') monthlyEq += amt / 3;
         else if (r.cycle === 'yearly') monthlyEq += amt / 12;
       });
-      document.getElementById('recMonthlyTotal').textContent = `${formatMoney(monthlyEq)} / 月`;
-      document.getElementById('recYearlyTotal').textContent = `${formatMoney(monthlyEq * 12)} / 年`;
+      document.getElementById('recMonthlyTotal').textContent = `${formatMoney(monthlyEq)}`;
+      document.getElementById('recYearlyTotal').textContent = `${formatMoney(monthlyEq * 12)}`;
       document.getElementById('recCountLabel').textContent = `${state.recurring.length} 項`;
 
       const cycleMap = { monthly: '每月', quarterly: '每季', yearly: '每年' };
@@ -2402,7 +2677,8 @@
       // 帳戶與信用卡管理
       document.getElementById('totalCashBankVal').textContent = formatMoney(cashTotal);
       document.getElementById('totalCreditDebtVal').textContent = formatMoney(creditDueTotal);
-      document.getElementById('totalTrueNetWorth').textContent = formatMoney(cashTotal - creditDueTotal);
+      document.getElementById('settingsPayablesVal').textContent = formatMoney(payablesTotal);
+      document.getElementById('totalTrueNetWorth').textContent = formatMoney(cashTotal - creditDueTotal - payablesTotal);
 
       const cashAccounts = state.accounts.filter(a => a.kind !== 'credit');
       const creditAccounts = state.accounts.filter(a => a.kind === 'credit');
@@ -2481,7 +2757,8 @@
             transactions: state.transactions,
             accounts: state.accounts,
             presets: state.presets,
-            recurring: state.recurring
+            recurring: state.recurring,
+            payables: state.payables
           })
         });
         const data = await res.json();
@@ -2527,6 +2804,7 @@
           if (Array.isArray(data.accounts) && data.accounts.length > 0) state.accounts = data.accounts;
           if (Array.isArray(data.presets) && data.presets.length > 0) state.presets = data.presets;
           state.recurring = Array.isArray(data.recurring) ? data.recurring : [];
+          state.payables = Array.isArray(data.payables) ? data.payables : [];
           saveState(false);
           badge.textContent = '☁️ 已同步';
           badge.className = 'cloud-pill ok';

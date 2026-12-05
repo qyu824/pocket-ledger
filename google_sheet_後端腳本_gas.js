@@ -19,6 +19,10 @@ const SHEETS_CONFIG = {
   recurring: {
     name: '週期訂閱_Recurring',
     headers: ['id', 'name', 'type', 'category', 'amount', 'accountId', 'cycle', 'BillingDay', 'startDate', 'active', 'lastGeneratedMonth', 'updatedAt']
+  },
+  payables: {
+    name: '待付款項_Payables',
+    headers: ['id', 'title', 'category', 'amount', 'dueDate', 'note', 'status', 'paidAt', 'paidAccountId', 'updatedAt']
   }
 };
 
@@ -80,7 +84,8 @@ function doGet(e) {
       transactions: sheetToObjects(sheets.transactions, SHEETS_CONFIG.transactions.headers),
       accounts: sheetToObjects(sheets.accounts, SHEETS_CONFIG.accounts.headers),
       presets: sheetToObjects(sheets.presets, SHEETS_CONFIG.presets.headers),
-      recurring: sheetToObjects(sheets.recurring, SHEETS_CONFIG.recurring.headers)
+      recurring: sheetToObjects(sheets.recurring, SHEETS_CONFIG.recurring.headers),
+      payables: sheetToObjects(sheets.payables, SHEETS_CONFIG.payables.headers)
     };
     return ContentService
       .createTextOutput(JSON.stringify(payload))
@@ -108,6 +113,9 @@ function doPost(e) {
     }
     if (Array.isArray(body.recurring)) {
       overwriteSheetWithObjects(sheets.recurring, SHEETS_CONFIG.recurring.headers, body.recurring);
+    }
+    if (Array.isArray(body.payables)) {
+      overwriteSheetWithObjects(sheets.payables, SHEETS_CONFIG.payables.headers, body.payables);
     }
 
     return ContentService
