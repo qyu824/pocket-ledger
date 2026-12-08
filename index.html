@@ -909,7 +909,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">每日金流明細</span>
+          <span class="card-title">每日金流明細（點按編輯 · 長按同效）</span>
           <span class="tag" id="recentCountLabel">0 筆</span>
         </div>
         <div class="tx-list" id="recentTxList"></div>
@@ -1016,7 +1016,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">待付款項（未出帳 · 不先扣餘額）</span>
+          <span class="card-title">待付款項（輕點付款 · 長按修改）</span>
           <span class="tag tag-credit" id="payableCountLabel">0 筆待付</span>
         </div>
         <div class="form-row">
@@ -1066,7 +1066,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">啟用中的週期項目</span>
+          <span class="card-title">啟用中的週期項目（點按或長按修改）</span>
           <span class="tag" id="recCountLabel">0 項</span>
         </div>
         <div class="tx-list" id="recurringList"></div>
@@ -1098,7 +1098,7 @@
 
       <div class="card">
         <div class="card-header">
-          <span class="card-title">現金 / 銀行 / 投資帳戶</span>
+          <span class="card-title">現金 / 銀行 / 投資（點按或長按校準）</span>
           <div style="display:flex;gap:6px;">
             <button class="btn-pill" onclick="openTransferModal()">互轉</button>
             <button class="btn-pill" onclick="openAccountModal()">＋ 新增</button>
@@ -1107,7 +1107,7 @@
         <div class="tx-list" id="cashAccountList" style="margin-bottom:14px;"></div>
 
         <div class="card-header" style="margin-top:8px;">
-          <span class="card-title">信用卡帳戶</span>
+          <span class="card-title">信用卡（輕點繳費 · 長按校準）</span>
         </div>
         <div class="tx-list" id="creditAccountList"></div>
       </div>
@@ -1227,7 +1227,10 @@
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">目前實際餘額（信用卡請填目前已刷未繳金額）：</div>
       <input type="number" inputmode="decimal" id="acctBalanceInput" class="input" placeholder="0" style="margin-bottom:14px;" />
-      <button class="primary-cta" onclick="upsertAccount()">儲存帳戶設定</button>
+      <div style="display:flex;gap:8px;">
+        <button id="deleteAccountModalBtn" class="btn-secondary" style="display:none;flex:0 0 88px;color:var(--expense);border-color:rgba(251,113,133,0.35);" onclick="deleteAccountFromModal()">刪除</button>
+        <button class="primary-cta" onclick="upsertAccount()">儲存帳戶設定</button>
+      </div>
     </div>
   </div>
 
@@ -1235,20 +1238,28 @@
     <div class="bottom-sheet">
       <div class="sheet-handle"></div>
       <div class="sheet-title">
-        <span>修改收支明細</span>
+        <span id="txEditModalTitle">修改收支明細</span>
         <button class="clear-amt-btn" onclick="closeModal('txEditModal')">✕</button>
       </div>
       <input type="hidden" id="editTxId" value="" />
-      <div class="form-row">
-        <input type="date" id="editTxDate" class="input" />
-        <input type="number" inputmode="decimal" id="editTxAmount" class="input" placeholder="金額" />
+      <div id="editTxFields">
+        <div class="form-row">
+          <input type="date" id="editTxDate" class="input" />
+          <input type="number" inputmode="decimal" id="editTxAmount" class="input" placeholder="金額" />
+        </div>
+        <div class="form-row">
+          <select id="editTxCategory"></select>
+          <select id="editTxAccount"></select>
+        </div>
+        <input type="text" id="editTxNote" class="input" placeholder="備註品項" style="margin-bottom:14px;" />
       </div>
-      <div class="form-row">
-        <select id="editTxCategory"></select>
-        <select id="editTxAccount"></select>
+      <div id="editTxTransferHint" style="display:none;font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;">
+        轉帳 / 繳卡費紀錄不支援直接改金額，點下方「刪除」即可自動還原雙方帳戶餘額。
       </div>
-      <input type="text" id="editTxNote" class="input" placeholder="備註品項" style="margin-bottom:14px;" />
-      <button class="primary-cta" onclick="saveEditedTransaction()">儲存修改（自動重算餘額）</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-secondary" style="flex:0 0 88px;color:var(--expense);border-color:rgba(251,113,133,0.35);" onclick="deleteTxFromModal()">刪除</button>
+        <button id="saveTxEditBtn" class="primary-cta" onclick="saveEditedTransaction()">儲存修改</button>
+      </div>
     </div>
   </div>
 
@@ -1276,7 +1287,10 @@
         <select id="editRecAccount"></select>
         <input type="text" id="editRecCategory" class="input" placeholder="歸屬類別" />
       </div>
-      <button class="primary-cta" onclick="saveEditedRecurring()">儲存週期修改</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-secondary" style="flex:0 0 88px;color:var(--expense);border-color:rgba(251,113,133,0.35);" onclick="deleteRecFromModal()">刪除</button>
+        <button class="primary-cta" onclick="saveEditedRecurring()">儲存週期修改</button>
+      </div>
     </div>
   </div>
 
@@ -1341,7 +1355,10 @@
         <select id="editPayableCategory"></select>
       </div>
       <input type="text" id="editPayableNote" class="input" placeholder="備註（選填）" style="margin-bottom:14px;" />
-      <button class="primary-cta" onclick="saveEditedPayable()">儲存待付款項修改</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-secondary" style="flex:0 0 88px;color:var(--expense);border-color:rgba(251,113,133,0.35);" onclick="deletePayableFromModal()">刪除</button>
+        <button class="primary-cta" onclick="saveEditedPayable()">儲存待付款項修改</button>
+      </div>
     </div>
   </div>
 
@@ -1608,8 +1625,6 @@
           oncontextmenu="event.preventDefault();openPresetModal('${p.id}')">
           <span>${p.name}</span>
           ${p.amount ? `<span class="preset-price">$${p.amount}</span>` : ''}
-          <span class="preset-del-x" onclick="event.stopPropagation();openPresetModal('${p.id}')" title="修改">${svgIcon('edit', 12)}</span>
-          <span class="preset-del-x" onclick="event.stopPropagation();deletePreset('${p.id}')" title="刪除">${svgIcon('x', 12)}</span>
         </div>
       `).join('');
     }
@@ -1873,21 +1888,33 @@
     function openTxEditModal(txId) {
       const tx = state.transactions.find(t => t.id === txId);
       if (!tx) return;
-      if (tx.type === 'transfer') {
-        showToast('轉帳紀錄請直接刪除後重記');
-        return;
-      }
 
       document.getElementById('editTxId').value = tx.id;
-      document.getElementById('editTxDate').value = String(tx.date || todayISO()).slice(0, 10);
-      document.getElementById('editTxAmount').value = tx.amount;
-      document.getElementById('editTxNote').value = tx.note || '';
+      const isTransfer = tx.type === 'transfer';
+      document.getElementById('txEditModalTitle').textContent = isTransfer ? '轉帳 / 繳卡費紀錄' : '修改收支明細';
+      document.getElementById('editTxFields').style.display = isTransfer ? 'none' : 'block';
+      document.getElementById('editTxTransferHint').style.display = isTransfer ? 'block' : 'none';
+      document.getElementById('saveTxEditBtn').style.display = isTransfer ? 'none' : 'flex';
 
-      fillCategorySelect(document.getElementById('editTxCategory'), tx.type, tx.category);
-      fillAccountSelect(document.getElementById('editTxAccount'), tx.accountId);
+      if (!isTransfer) {
+        document.getElementById('editTxDate').value = String(tx.date || todayISO()).slice(0, 10);
+        document.getElementById('editTxAmount').value = tx.amount;
+        document.getElementById('editTxNote').value = tx.note || '';
+        fillCategorySelect(document.getElementById('editTxCategory'), tx.type, tx.category);
+        fillAccountSelect(document.getElementById('editTxAccount'), tx.accountId);
+      }
 
       openModal('txEditModal');
-      setTimeout(() => document.getElementById('editTxAmount').focus(), 100);
+      if (!isTransfer) {
+        setTimeout(() => document.getElementById('editTxAmount').focus(), 100);
+      }
+    }
+
+    function deleteTxFromModal() {
+      const txId = document.getElementById('editTxId').value;
+      if (!txId) return;
+      closeModal('txEditModal');
+      deleteTransaction(txId);
     }
 
     function saveEditedTransaction() {
@@ -1970,6 +1997,14 @@
       showToast('已更新週期訂閱');
     }
 
+    function deleteRecFromModal() {
+      const recId = document.getElementById('editRecId').value;
+      if (!recId) return;
+      closeModal('recEditModal');
+      deleteRecurringItem(recId);
+      showToast('已刪除週期訂閱');
+    }
+
     function openPayCardModal(cardAccountId) {
       const card = state.accounts.find(a => a.id === cardAccountId);
       if (!card) return;
@@ -2024,7 +2059,15 @@
       document.getElementById('acctNameInput').value = acct ? acct.name : '';
       document.getElementById('acctKindInput').value = acct ? acct.kind : 'cash';
       document.getElementById('acctBalanceInput').value = acct ? acct.balance : '';
+      document.getElementById('deleteAccountModalBtn').style.display = acct ? 'block' : 'none';
       openModal('accountModal');
+    }
+
+    function deleteAccountFromModal() {
+      const acctId = document.getElementById('editAccountId').value;
+      if (!acctId) return;
+      closeModal('accountModal');
+      deleteAccount(acctId);
     }
 
     function upsertAccount() {
@@ -2247,6 +2290,13 @@
       showToast('已更新待付款項');
     }
 
+    function deletePayableFromModal() {
+      const id = document.getElementById('editPayableId').value;
+      if (!id) return;
+      closeModal('payableEditModal');
+      deletePayableItem(id);
+    }
+
     function openPayPayableModal(id) {
       const p = state.payables.find(x => x.id === id);
       if (!p) return;
@@ -2343,13 +2393,13 @@
       const isTransfer = t.type === 'transfer';
       const iconHtml = getCategoryIcon(t.category, 15);
       return `
-        <div class="tx-item">
-          <div class="tx-left" style="cursor:pointer;flex:1;"
-            onclick="if(!lpFired)openTxEditModal('${t.id}')"
-            ontouchstart="startLongPress(()=>openTxEditModal('${t.id}'))"
-            ontouchend="cancelLongPress()"
-            ontouchmove="cancelLongPress()"
-            oncontextmenu="event.preventDefault();openTxEditModal('${t.id}')">
+        <div class="tx-item" style="cursor:pointer;"
+          onclick="if(!lpFired)openTxEditModal('${t.id}')"
+          ontouchstart="startLongPress(()=>openTxEditModal('${t.id}'))"
+          ontouchend="cancelLongPress()"
+          ontouchmove="cancelLongPress()"
+          oncontextmenu="event.preventDefault();openTxEditModal('${t.id}')">
+          <div class="tx-left" style="flex:1;">
             <div class="tx-avatar">${iconHtml}</div>
             <div class="tx-info">
               <div class="tx-title">
@@ -2365,8 +2415,6 @@
             <span class="tx-amt ${isTransfer ? 'val-net' : (t.type === 'income' ? 'val-in' : 'val-out')}">
               ${isTransfer ? '⇄ ' : (t.type === 'income' ? '+' : '-')}${formatMoney(t.amount)}
             </span>
-            ${isTransfer ? '' : `<button class="icon-del-btn" onclick="openTxEditModal('${t.id}')" title="修改">${svgIcon('edit', 13)}</button>`}
-            <button class="icon-del-btn" onclick="deleteTransaction('${t.id}')" title="刪除">${svgIcon('x', 13)}</button>
           </div>
         </div>
       `;
@@ -2643,13 +2691,13 @@
         payEl.innerHTML = `<div style="font-size:12px;color:var(--muted);">目前沒有待付款項</div>`;
       } else {
         const pendingHtml = pendingPayables.map(p => `
-          <div class="tx-item">
-            <div class="tx-left" style="cursor:pointer;flex:1;"
-              onclick="if(!lpFired)openPayableEditModal('${p.id}')"
-              ontouchstart="startLongPress(()=>openPayableEditModal('${p.id}'))"
-              ontouchend="cancelLongPress()"
-              ontouchmove="cancelLongPress()"
-              oncontextmenu="event.preventDefault();openPayableEditModal('${p.id}')">
+          <div class="tx-item" style="cursor:pointer;"
+            onclick="if(!lpFired)openPayPayableModal('${p.id}')"
+            ontouchstart="startLongPress(()=>openPayableEditModal('${p.id}'))"
+            ontouchend="cancelLongPress()"
+            ontouchmove="cancelLongPress()"
+            oncontextmenu="event.preventDefault();openPayableEditModal('${p.id}')">
+            <div class="tx-left" style="flex:1;">
               <div class="tx-avatar">${getCategoryIcon(p.category, 15)}</div>
               <div class="tx-info">
                 <div class="tx-title">
@@ -2661,16 +2709,18 @@
             </div>
             <div class="tx-right">
               <span class="tx-amt val-warn">${formatMoney(p.amount)}</span>
-              <button class="btn-pill" style="background:var(--income-soft);color:var(--income);border-color:rgba(52,211,153,0.35);" onclick="openPayPayableModal('${p.id}')">付款</button>
-              <button class="icon-del-btn" onclick="openPayableEditModal('${p.id}')" title="修改">${svgIcon('edit', 13)}</button>
-              <button class="icon-del-btn" onclick="deletePayableItem('${p.id}')" title="刪除">${svgIcon('x', 13)}</button>
             </div>
           </div>
         `).join('');
 
         const paidHtml = paidPayables.map(p => `
-          <div class="tx-item" style="opacity:0.55;">
-            <div class="tx-left">
+          <div class="tx-item" style="opacity:0.55;cursor:pointer;"
+            onclick="if(!lpFired)openPayableEditModal('${p.id}')"
+            ontouchstart="startLongPress(()=>openPayableEditModal('${p.id}'))"
+            ontouchend="cancelLongPress()"
+            ontouchmove="cancelLongPress()"
+            oncontextmenu="event.preventDefault();openPayableEditModal('${p.id}')">
+            <div class="tx-left" style="flex:1;">
               <div class="tx-avatar">${svgIcon('check', 15)}</div>
               <div class="tx-info">
                 <div class="tx-title">
@@ -2682,7 +2732,6 @@
             </div>
             <div class="tx-right">
               <span class="tx-amt" style="color:var(--muted);">${formatMoney(p.amount)}</span>
-              <button class="icon-del-btn" onclick="deletePayableItem('${p.id}')" title="移除紀錄">${svgIcon('x', 13)}</button>
             </div>
           </div>
         `).join('');
@@ -2714,13 +2763,13 @@
         : state.recurring.map(r => {
             const acct = getAccountById(r.accountId);
             return `
-              <div class="tx-item">
-                <div class="tx-left" style="cursor:pointer;flex:1;"
-                  onclick="if(!lpFired)openRecEditModal('${r.id}')"
-                  ontouchstart="startLongPress(()=>openRecEditModal('${r.id}'))"
-                  ontouchend="cancelLongPress()"
-                  ontouchmove="cancelLongPress()"
-                  oncontextmenu="event.preventDefault();openRecEditModal('${r.id}')">
+              <div class="tx-item" style="cursor:pointer;"
+                onclick="if(!lpFired)openRecEditModal('${r.id}')"
+                ontouchstart="startLongPress(()=>openRecEditModal('${r.id}'))"
+                ontouchend="cancelLongPress()"
+                ontouchmove="cancelLongPress()"
+                oncontextmenu="event.preventDefault();openRecEditModal('${r.id}')">
+                <div class="tx-left" style="flex:1;">
                   <div class="tx-avatar">${svgIcon('repeat', 15)}</div>
                   <div class="tx-info">
                     <div class="tx-title">
@@ -2733,8 +2782,6 @@
                 </div>
                 <div class="tx-right">
                   <span class="tx-amt ${r.type === 'income' ? 'val-in' : 'val-out'}">${formatMoney(r.amount)}</span>
-                  <button class="icon-del-btn" onclick="openRecEditModal('${r.id}')" title="修改">${svgIcon('edit', 13)}</button>
-                  <button class="icon-del-btn" onclick="deleteRecurringItem('${r.id}')" title="刪除">${svgIcon('x', 13)}</button>
                 </div>
               </div>
             `;
@@ -2750,8 +2797,13 @@
       const creditAccounts = state.accounts.filter(a => a.kind === 'credit');
 
       document.getElementById('cashAccountList').innerHTML = cashAccounts.map(a => `
-        <div class="tx-item">
-          <div class="tx-left">
+        <div class="tx-item" style="cursor:pointer;"
+          onclick="if(!lpFired)openAccountModal('${a.id}')"
+          ontouchstart="startLongPress(()=>openAccountModal('${a.id}'))"
+          ontouchend="cancelLongPress()"
+          ontouchmove="cancelLongPress()"
+          oncontextmenu="event.preventDefault();openAccountModal('${a.id}')">
+          <div class="tx-left" style="flex:1;">
             <div class="tx-avatar">${svgIcon(a.kind === 'invest' ? 'trending' : 'bank', 15)}</div>
             <div class="tx-info">
               <div class="tx-title">${a.name}</div>
@@ -2760,8 +2812,6 @@
           </div>
           <div class="tx-right">
             <span class="tx-amt val-in">${formatMoney(a.balance)}</span>
-            <button class="btn-pill" onclick="openAccountModal('${a.id}')">校準</button>
-            <button class="icon-del-btn" onclick="deleteAccount('${a.id}')">${svgIcon('x', 13)}</button>
           </div>
         </div>
       `).join('');
@@ -2769,8 +2819,13 @@
       document.getElementById('creditAccountList').innerHTML = creditAccounts.length === 0
         ? `<div style="font-size:12px;color:var(--muted);">尚未新增信用卡</div>`
         : creditAccounts.map(a => `
-          <div class="tx-item">
-            <div class="tx-left">
+          <div class="tx-item" style="cursor:pointer;"
+            onclick="if(!lpFired)openPayCardModal('${a.id}')"
+            ontouchstart="startLongPress(()=>openAccountModal('${a.id}'))"
+            ontouchend="cancelLongPress()"
+            ontouchmove="cancelLongPress()"
+            oncontextmenu="event.preventDefault();openAccountModal('${a.id}')">
+            <div class="tx-left" style="flex:1;">
               <div class="tx-avatar">${svgIcon('card', 15)}</div>
               <div class="tx-info">
                 <div class="tx-title">${a.name}</div>
@@ -2778,9 +2833,7 @@
               </div>
             </div>
             <div class="tx-right">
-              <button class="btn-pill" style="background:var(--warn-soft);color:var(--warn);border-color:rgba(251,191,36,0.3);" onclick="openPayCardModal('${a.id}')">繳卡費</button>
-              <button class="btn-pill" onclick="openAccountModal('${a.id}')">校準</button>
-              <button class="icon-del-btn" onclick="deleteAccount('${a.id}')">${svgIcon('x', 13)}</button>
+              <span class="tx-amt val-warn">${formatMoney(a.balance)}</span>
             </div>
           </div>
         `).join('');
