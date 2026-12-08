@@ -1,6 +1,9 @@
 /**
  * 精簡記帳 Pocket Ledger v2 — Google Sheets 後端同步腳本 (GAS)
  * 支援：收支流水（含扣款帳戶）、帳戶與信用卡餘額、自訂常用品項、週期訂閱
+ *
+ * 每次 doGet / doPost 都要帶通行碼。預期值放在指令碼屬性 LEDGER_PASSCODE，
+ * 不要把通行碼寫在這份程式裡。
  */
 
 const SHEETS_CONFIG = {
@@ -75,8 +78,50 @@ function overwriteSheetWithObjects(sheet, headers, items) {
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
 }
 
+const PASSCODE_PROPERTY_KEY = 'LEDGER_PASSCODE';
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function expectedPasscode() {
+  const raw = PropertiesService.getScriptProperties().getProperty(PASSCODE_PROPERTY_KEY);
+  return raw == null ? '' : String(raw).trim();
+}
+
+function suppliedPasscode(e, body) {
+  if (body && body.passcode != null && String(body.passcode).trim() !== '') {
+    return String(body.passcode).trim();
+  }
+  if (e && e.parameter && e.parameter.passcode != null) {
+    return String(e.parameter.passcode).trim();
+  }
+  return '';
+}
+
+function passcodesMatch(given, expected) {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) {
+    diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function authorizationError(given) {
+  const expected = expectedPasscode();
+  if (!expected) return '尚未設定通行碼';
+  if (!passcodesMatch(String(given || ''), expected)) return '通行碼不正確';
+  return '';
+}
+
 function doGet(e) {
   try {
+    const authError = authorizationError(suppliedPasscode(e, null));
+    if (authError) return jsonResponse({ ok: false, error: authError });
+
     const sheets = ensureSheets();
     const payload = {
       ok: true,
@@ -87,19 +132,27 @@ function doGet(e) {
       recurring: sheetToObjects(sheets.recurring, SHEETS_CONFIG.recurring.headers),
       payables: sheetToObjects(sheets.payables, SHEETS_CONFIG.payables.headers)
     };
-    return ContentService
-      .createTextOutput(JSON.stringify(payload))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse(payload);
   } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse({ ok: false, error: String(err) });
   }
 }
 
 function doPost(e) {
   try {
-    const body = JSON.parse(e.postData.contents || '{}');
+    let body = null;
+    try {
+      body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    } catch (parseErr) {
+      body = null;
+    }
+
+    const authError = authorizationError(suppliedPasscode(e, body));
+    if (authError) return jsonResponse({ ok: false, error: authError });
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return jsonResponse({ ok: false, error: '資料格式錯誤' });
+    }
+
     const sheets = ensureSheets();
 
     if (Array.isArray(body.transactions)) {
@@ -118,15 +171,11 @@ function doPost(e) {
       overwriteSheetWithObjects(sheets.payables, SHEETS_CONFIG.payables.headers, body.payables);
     }
 
-    return ContentService
-      .createTextOutput(JSON.stringify({
-        ok: true,
-        syncedAt: new Date().toISOString()
-      }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse({
+      ok: true,
+      syncedAt: new Date().toISOString()
+    });
   } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return jsonResponse({ ok: false, error: String(err) });
   }
 }

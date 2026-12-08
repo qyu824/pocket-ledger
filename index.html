@@ -1118,9 +1118,10 @@
           <a href="https://docs.google.com/spreadsheets/d/1Gfq3xIJ76_dw0y3kjDRAqt4tLj3fgicvbRNO8QIWSFE/edit" target="_blank" rel="noopener" class="btn-pill" style="text-decoration:none;">開啟試算表 ↗</a>
         </div>
         <p style="font-size:12px; color:var(--muted); margin-top:0; line-height:1.5;">
-          已自動綁定試算表（<code>精簡記帳_Pocket_Ledger</code>）。每次記帳自動背景同步。
+          網址和通行碼只留在這台裝置，不會寫進程式。填好一次之後，每次記帳會自動同步。
         </p>
-        <input type="url" id="gasUrlInput" class="input" placeholder="https://script.google.com/macros/s/....../exec" style="margin-bottom:10px;" />
+        <input type="url" id="gasUrlInput" class="input" placeholder="貼上結尾為 /exec 的網址" autocomplete="off" spellcheck="false" style="margin-bottom:10px;" />
+        <input type="password" id="gasPasscodeInput" class="input" placeholder="通行碼" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-bottom:10px;" />
         <div class="form-row" style="margin-bottom:4px;">
           <button class="primary-cta" style="min-height:44px;font-size:14px;" onclick="saveGasUrlAndPush()">儲存並上傳</button>
           <button class="btn-secondary" onclick="pullFromGoogleSheet()">從 Sheet 拉回</button>
@@ -1430,15 +1431,15 @@
       { id: 'pre_3', name: '捷運通勤', type: 'expense', category: '交通', amount: 35, accountId: 'acct_card' }
     ];
 
-    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz0fPKxpj7dhZcIfWzOkDcJgLfuSqYqOXZBCtl2XeTOUpE4UCEmX84SOeYlmAFi2mEb/exec';
-
     let state = {
       transactions: [],
       accounts: [],
       presets: [],
       recurring: [],
       payables: [],
-      gasUrl: DEFAULT_GAS_URL,
+      gasUrl: '',
+      gasPasscode: '',
+      cloudConfigured: false,
       lastSyncAt: ''
     };
 
@@ -1485,17 +1486,17 @@
           state.presets = Array.isArray(parsed.presets) ? parsed.presets : DEFAULT_PRESETS;
           state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
           state.payables = Array.isArray(parsed.payables) ? parsed.payables : [];
-          state.gasUrl = parsed.gasUrl || DEFAULT_GAS_URL;
+          state.cloudConfigured = parsed.cloudConfigured === true;
+          state.gasPasscode = state.cloudConfigured && typeof parsed.gasPasscode === 'string' ? parsed.gasPasscode.trim() : '';
+          state.gasUrl = state.cloudConfigured && typeof parsed.gasUrl === 'string' ? parsed.gasUrl.trim() : '';
           state.lastSyncAt = parsed.lastSyncAt || '';
         } else {
           state.accounts = DEFAULT_ACCOUNTS;
           state.presets = DEFAULT_PRESETS;
-          state.gasUrl = DEFAULT_GAS_URL;
         }
       } catch (e) {
         state.accounts = DEFAULT_ACCOUNTS;
         state.presets = DEFAULT_PRESETS;
-        state.gasUrl = DEFAULT_GAS_URL;
       }
       if (state.accounts.length > 0 && !state.accounts.find(a => a.id === currentAccountId)) {
         currentAccountId = state.accounts[0].id;
@@ -1508,7 +1509,7 @@
     function saveState(triggerCloud = true) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
-      if (triggerCloud && state.gasUrl) {
+      if (triggerCloud && state.gasUrl && state.gasPasscode) {
         pushToGoogleSheet(true);
       }
     }
@@ -2839,8 +2840,10 @@
         `).join('');
 
       const urlInput = document.getElementById('gasUrlInput');
+      const passInput = document.getElementById('gasPasscodeInput');
       if (urlInput && document.activeElement !== urlInput) urlInput.value = state.gasUrl || '';
-      if (!state.gasUrl) {
+      if (passInput && document.activeElement !== passInput) passInput.value = state.gasPasscode || '';
+      if (!state.gasUrl || !state.gasPasscode) {
         setSyncBadge('', '未連結 Sheet');
       } else {
         setSyncBadge('ok', '已連結 Sheet');
@@ -2849,16 +2852,38 @@
       renderStats();
     }
 
-    // Google Sheet 雙向同步
+    // Google Sheet 雙向同步。網址與通行碼只放在這台瀏覽器的 localStorage。
+    function readCloudForm() {
+      const urlEl = document.getElementById('gasUrlInput');
+      const passEl = document.getElementById('gasPasscodeInput');
+      if (urlEl) state.gasUrl = urlEl.value.trim();
+      if (passEl) state.gasPasscode = passEl.value.trim();
+    }
+
+    function cloudReady() {
+      return Boolean(state.gasUrl && state.gasPasscode);
+    }
+
+    function buildAuthedGetUrl(url, passcode) {
+      const u = new URL(url);
+      u.searchParams.set('passcode', passcode);
+      return u.toString();
+    }
+
     async function saveGasUrlAndPush() {
-      const url = document.getElementById('gasUrlInput').value.trim();
-      state.gasUrl = url;
+      readCloudForm();
+      state.cloudConfigured = true;
       saveState(false);
-      if (url) await pushToGoogleSheet(false);
+      if (!cloudReady()) {
+        setSyncBadge('', '未連結 Sheet');
+        showToast('請先填上網址和通行碼');
+        return;
+      }
+      await pushToGoogleSheet(false);
     }
 
     async function pushToGoogleSheet(silent = false) {
-      if (!state.gasUrl) return;
+      if (!cloudReady()) return;
       const logEl = document.getElementById('syncLogText');
       setSyncBadge('syncing', '同步中...');
 
@@ -2867,6 +2892,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
+            passcode: state.gasPasscode,
             transactions: state.transactions,
             accounts: state.accounts,
             presets: state.presets,
@@ -2887,21 +2913,30 @@
       } catch (err) {
         setSyncBadge('err', '同步失敗');
         if (logEl) logEl.textContent = `同步失敗：${err.message}`;
-        if (!silent) showToast('同步失敗，請檢查 GAS 網址權限');
+        if (!silent) showToast(err.message || '同步失敗');
       }
     }
 
     async function pullFromGoogleSheet(silent = false) {
-      const url = document.getElementById('gasUrlInput').value.trim() || state.gasUrl;
-      if (!url) {
-        if (!silent) showToast('請先貼上 Google Sheet Web App 網址');
+      readCloudForm();
+      if (!cloudReady()) {
+        if (!silent) showToast('請先填上網址和通行碼');
         return;
       }
-      state.gasUrl = url;
+      state.cloudConfigured = true;
+      saveState(false);
+      let getUrl;
+      try {
+        getUrl = buildAuthedGetUrl(state.gasUrl, state.gasPasscode);
+      } catch (err) {
+        setSyncBadge('err', '網址不正確');
+        if (!silent) showToast('網址格式不正確');
+        return;
+      }
       setSyncBadge('syncing', '讀取中...');
 
       try {
-        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        const res = await fetch(getUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
         const data = await res.json();
         if (data && data.ok) {
           if (silent && state.transactions.length > 0 && (!data.transactions || data.transactions.length === 0)) {
@@ -2915,13 +2950,17 @@
           state.payables = Array.isArray(data.payables) ? data.payables : [];
           saveState(false);
           setSyncBadge('ok', '已同步');
+          const logEl = document.getElementById('syncLogText');
+          if (logEl) logEl.textContent = `已從試算表拉回：${new Date().toLocaleTimeString()}`;
           if (!silent) showToast(`已拉回 ${state.transactions.length} 筆收支與帳戶設定`);
         } else {
           throw new Error((data && data.error) || '讀取失敗');
         }
       } catch (err) {
-        setSyncBadge('err', '需完成授權');
-        if (!silent) showToast('尚未完成 GAS 首次「所有人」部署授權');
+        setSyncBadge('err', '同步失敗');
+        const logEl = document.getElementById('syncLogText');
+        if (logEl) logEl.textContent = `讀取失敗：${err.message}`;
+        if (!silent) showToast(err.message || '讀取失敗');
       }
     }
 
@@ -2945,7 +2984,9 @@
     }
 
     function exportJSON() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const copy = Object.assign({}, state);
+      delete copy.gasPasscode;
+      const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `精簡記帳備份_${todayISO()}.json`;
@@ -2957,7 +2998,7 @@
       loadState();
       runRecurringEngine(false);
       renderAll();
-      if (state.gasUrl) {
+      if (state.gasUrl && state.gasPasscode) {
         pullFromGoogleSheet(true);
       }
     });
