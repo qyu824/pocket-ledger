@@ -6,7 +6,7 @@
 const SHEETS_CONFIG = {
   transactions: {
     name: '收支流水_Transactions',
-    headers: ['id', 'date', 'type', 'category', 'amount', 'accountId', 'toAccountId', 'note', 'source', 'updatedAt']
+    headers: ['id', 'date', 'type', 'category', 'amount', 'accountId', 'toAccountId', 'note', 'source', 'updatedAt', 'subcategory']
   },
   accounts: {
     name: '帳戶與信用卡_Accounts',
@@ -14,7 +14,7 @@ const SHEETS_CONFIG = {
   },
   presets: {
     name: '常用品項_Presets',
-    headers: ['id', 'name', 'type', 'category', 'amount', 'accountId']
+    headers: ['id', 'name', 'type', 'category', 'amount', 'accountId', 'subcategory']
   },
   recurring: {
     name: '週期訂閱_Recurring',
@@ -23,6 +23,10 @@ const SHEETS_CONFIG = {
   payables: {
     name: '待付款項_Payables',
     headers: ['id', 'title', 'category', 'amount', 'dueDate', 'note', 'status', 'paidAt', 'paidAccountId', 'updatedAt']
+  },
+  subcategories: {
+    name: '子分類設定_Subcategories',
+    headers: ['category', 'items']
   }
 };
 
@@ -49,14 +53,21 @@ function ensureSheets() {
 
 function sheetToObjects(sheet, headers) {
   const lastRow = sheet.getLastRow();
+  const lastCol = Math.max(sheet.getLastColumn(), headers.length);
   if (lastRow <= 1) return [];
-  const data = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  const rawHeaderRow = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const colIndex = {};
+  rawHeaderRow.forEach((h, idx) => {
+    if (h) colIndex[h] = idx;
+  });
+  const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
   return data
     .filter(row => row[0] !== '' && row[0] !== null)
     .map(row => {
       const obj = {};
-      headers.forEach((h, i) => {
-        let val = row[i];
+      headers.forEach((h, fallbackIdx) => {
+        const idx = colIndex[h] !== undefined ? colIndex[h] : fallbackIdx;
+        let val = idx < row.length ? row[idx] : '';
         if (val instanceof Date) {
           val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
         }
@@ -64,6 +75,30 @@ function sheetToObjects(sheet, headers) {
       });
       return obj;
     });
+}
+
+function sheetToSubcategoriesMap(sheet) {
+  const rows = sheetToObjects(sheet, SHEETS_CONFIG.subcategories.headers);
+  const map = {};
+  rows.forEach(r => {
+    const cat = String(r.category || '').trim();
+    if (!cat) return;
+    try {
+      const parsed = JSON.parse(r.items || '[]');
+      if (Array.isArray(parsed)) map[cat] = parsed.map(x => String(x || '').trim()).filter(Boolean);
+    } catch (e) {
+      map[cat] = String(r.items || '').split(/[、,，]+/).map(x => x.trim()).filter(Boolean);
+    }
+  });
+  return map;
+}
+
+function overwriteSubcategoriesMap(sheet, map) {
+  const rows = Object.keys(map || {}).map(cat => ({
+    category: cat,
+    items: JSON.stringify(Array.isArray(map[cat]) ? map[cat] : [])
+  }));
+  overwriteSheetWithObjects(sheet, SHEETS_CONFIG.subcategories.headers, rows);
 }
 
 function overwriteSheetWithObjects(sheet, headers, items) {
@@ -85,7 +120,8 @@ function doGet(e) {
       accounts: sheetToObjects(sheets.accounts, SHEETS_CONFIG.accounts.headers),
       presets: sheetToObjects(sheets.presets, SHEETS_CONFIG.presets.headers),
       recurring: sheetToObjects(sheets.recurring, SHEETS_CONFIG.recurring.headers),
-      payables: sheetToObjects(sheets.payables, SHEETS_CONFIG.payables.headers)
+      payables: sheetToObjects(sheets.payables, SHEETS_CONFIG.payables.headers),
+      subcategories: sheetToSubcategoriesMap(sheets.subcategories)
     };
     return ContentService
       .createTextOutput(JSON.stringify(payload))
@@ -116,6 +152,9 @@ function doPost(e) {
     }
     if (Array.isArray(body.payables)) {
       overwriteSheetWithObjects(sheets.payables, SHEETS_CONFIG.payables.headers, body.payables);
+    }
+    if (body.subcategories && typeof body.subcategories === 'object' && !Array.isArray(body.subcategories)) {
+      overwriteSubcategoriesMap(sheets.subcategories, body.subcategories);
     }
 
     return ContentService
