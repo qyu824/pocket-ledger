@@ -446,6 +446,99 @@
       color: var(--text);
     }
 
+    /* 子分類膠囊列 */
+    .subcat-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 0 8px;
+      margin-bottom: 6px;
+    }
+    .subcat-pill {
+      flex: 0 0 auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .subcat-pill:active { transform: scale(0.96); }
+    .subcat-pill.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--text);
+    }
+    .subcat-sep {
+      color: var(--muted);
+      margin: 0 3px;
+      font-weight: 500;
+    }
+    .subcat-name {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .stat-sub-list {
+      margin: 6px 0 2px 12px;
+      padding-left: 10px;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stat-sub-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .subcat-manage-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .subcat-manage-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 8px 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .subcat-manage-del {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      padding: 0;
+    }
+    .subcat-manage-del:active { background: var(--expense-soft); color: var(--expense); }
+
     /* 日期與備註列 */
     .meta-row {
       display: grid;
@@ -883,6 +976,12 @@
 
         <div class="cat-grid" id="categoryGrid"></div>
 
+        <div class="section-row">
+          <span class="section-label" id="subcatSectionLabel">子分類（選填 · 長按刪除）</span>
+          <button class="btn-pill" onclick="openSubcatModal()">＋ 管理子分類</button>
+        </div>
+        <div class="subcat-strip no-scrollbar" id="subcategoryStrip"></div>
+
         <div class="meta-row">
           <input type="date" id="entryDate" class="input" onchange="renderAll()" />
           <input
@@ -1181,10 +1280,11 @@
         <input type="text" id="newPresetName" class="input" placeholder="品項名稱（例：拿鐵、便當）" />
         <input type="number" inputmode="decimal" id="newPresetAmount" class="input" placeholder="固定金額（可留空）" />
       </div>
-      <div class="form-row" style="margin-bottom:10px;">
-        <select id="newPresetCategory"></select>
+      <div class="form-row">
+        <select id="newPresetCategory" onchange="fillSubcategorySelect(document.getElementById('newPresetSubcategory'), this.value, '')"></select>
         <select id="newPresetAccount"></select>
       </div>
+      <select id="newPresetSubcategory" style="margin-bottom:10px;"></select>
       <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">
         填寫固定金額後點一下即可帶入；長按品項或點編輯鍵可隨時調整。
       </p>
@@ -1249,9 +1349,10 @@
           <input type="number" inputmode="decimal" id="editTxAmount" class="input" placeholder="金額" />
         </div>
         <div class="form-row">
-          <select id="editTxCategory"></select>
+          <select id="editTxCategory" onchange="fillSubcategorySelect(document.getElementById('editTxSubcategory'), this.value, '')"></select>
           <select id="editTxAccount"></select>
         </div>
+        <select id="editTxSubcategory" style="margin-bottom:8px;"></select>
         <input type="text" id="editTxNote" class="input" placeholder="備註品項" style="margin-bottom:14px;" />
       </div>
       <div id="editTxTransferHint" style="display:none;font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px;">
@@ -1363,6 +1464,22 @@
     </div>
   </div>
 
+  <div id="subcatModal" class="sheet-backdrop" onclick="if(event.target===this)closeModal('subcatModal')">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <div class="sheet-title">
+        <span id="subcatModalTitle">管理子分類</span>
+        <button class="clear-amt-btn" onclick="closeModal('subcatModal')">✕</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">目前子分類（點 ✕ 移除，不影響既有歷史流水）：</div>
+      <div id="subcatManageList" class="subcat-manage-list"></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input type="text" id="newSubcatInput" class="input" placeholder="輸入新子分類（可用、分隔多個）" onkeydown="if(event.key==='Enter'){event.preventDefault();saveSubcatModal();}" />
+        <button class="primary-cta" style="width:auto;padding:0 18px;flex-shrink:0;" onclick="saveSubcatModal()">加入</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'POCKET_LEDGER_STATE_V2';
     const LEGACY_KEY = 'POCKET_LEDGER_STATE_V1';
@@ -1426,10 +1543,47 @@
     ];
 
     const DEFAULT_PRESETS = [
-      { id: 'pre_1', name: '便當午餐', type: 'expense', category: '餐飲', amount: 120, accountId: 'acct_cash' },
-      { id: 'pre_2', name: '咖啡飲料', type: 'expense', category: '餐飲', amount: 65, accountId: 'acct_card' },
-      { id: 'pre_3', name: '捷運通勤', type: 'expense', category: '交通', amount: 35, accountId: 'acct_card' }
+      { id: 'pre_1', name: '便當午餐', type: 'expense', category: '餐飲', subcategory: '午餐', amount: 120, accountId: 'acct_cash' },
+      { id: 'pre_2', name: '咖啡飲料', type: 'expense', category: '餐飲', subcategory: '飲料咖啡', amount: 65, accountId: 'acct_card' },
+      { id: 'pre_3', name: '捷運通勤', type: 'expense', category: '交通', subcategory: '捷運公車', amount: 35, accountId: 'acct_card' }
     ];
+
+    const DEFAULT_SUBCATEGORIES = {
+      '餐飲': ['早餐', '午餐', '晚餐', '飲料咖啡', '零食點心', '聚餐外食'],
+      '交通': ['捷運公車', '加油', '停車過路', '計程車', '保養修車', '高鐵台鐵'],
+      '日常': ['日用品', '超商雜貨', '個人護理', '孝親家庭', '寵物'],
+      '居住': ['房租房貸', '水電瓦斯', '網路電信', '管理費', '修繕家具'],
+      '娛樂': ['影音遊戲', '旅遊出遊', '運動健身', '休閒聚會'],
+      '醫療': ['掛號看診', '藥品保健', '健檢牙科'],
+      '購物': ['服飾配件', '3C家電', '美妝保養', '網購雜物'],
+      '進修': ['書籍課程', '工具軟體', '考照檢定'],
+      '訂閱固定': ['串流影音', 'AI與雲端', '會員月費', '保險費'],
+      '保險': ['醫療險', '重大傷病', '意外壽險', '汽機車險'],
+      '其他支出': ['還款借出', '紅白包', '送禮人情', '手續費', '雜支'],
+      '薪資': ['本薪', '加班費'],
+      '獎金': ['年終獎金', '績效獎金', '津貼補助'],
+      '事業收入': ['專案收款', '貨款'],
+      '股息投資': ['股息股利', '資本利得', '利息'],
+      '兼職': ['接案', '打工'],
+      '其他收入': ['借款周轉', '退稅補助', '退款回饋', '禮金']
+    };
+
+    function cloneDefaultSubcategories() {
+      const out = {};
+      Object.keys(DEFAULT_SUBCATEGORIES).forEach(k => {
+        out[k] = [...DEFAULT_SUBCATEGORIES[k]];
+      });
+      return out;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     let state = {
       transactions: [],
@@ -1437,6 +1591,7 @@
       presets: [],
       recurring: [],
       payables: [],
+      subcategories: cloneDefaultSubcategories(),
       gasUrl: '',
       gasPasscode: '',
       cloudConfigured: false,
@@ -1445,6 +1600,7 @@
 
     let currentEntryType = 'expense';
     let currentCategory = EXPENSE_CATS[0].name;
+    let currentSubcategory = '';
     let currentAccountId = 'acct_cash';
     let activePayCardId = '';
 
@@ -1486,6 +1642,7 @@
           state.presets = Array.isArray(parsed.presets) ? parsed.presets : DEFAULT_PRESETS;
           state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
           state.payables = Array.isArray(parsed.payables) ? parsed.payables : [];
+          state.subcategories = mergeSubcategories(parsed.subcategories);
           state.cloudConfigured = parsed.cloudConfigured === true;
           state.gasPasscode = state.cloudConfigured && typeof parsed.gasPasscode === 'string' ? parsed.gasPasscode.trim() : '';
           state.gasUrl = state.cloudConfigured && typeof parsed.gasUrl === 'string' ? parsed.gasUrl.trim() : '';
@@ -1493,10 +1650,12 @@
         } else {
           state.accounts = DEFAULT_ACCOUNTS;
           state.presets = DEFAULT_PRESETS;
+          state.subcategories = cloneDefaultSubcategories();
         }
       } catch (e) {
         state.accounts = DEFAULT_ACCOUNTS;
         state.presets = DEFAULT_PRESETS;
+        state.subcategories = cloneDefaultSubcategories();
       }
       if (state.accounts.length > 0 && !state.accounts.find(a => a.id === currentAccountId)) {
         currentAccountId = state.accounts[0].id;
@@ -1564,7 +1723,9 @@
         type === 'expense' ? '付款帳戶' : '入帳帳戶';
       const list = type === 'expense' ? EXPENSE_CATS : INCOME_CATS;
       currentCategory = list[0].name;
+      currentSubcategory = '';
       renderCategoryGrid();
+      renderSubcategoryStrip();
       renderPresetStrip();
     }
 
@@ -1600,6 +1761,39 @@
       }
       selectEl.innerHTML = opts;
       if (selectedCat) selectEl.value = selectedCat;
+    }
+
+    function mergeSubcategories(incoming) {
+      const base = cloneDefaultSubcategories();
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return base;
+      Object.keys(incoming).forEach(cat => {
+        if (Array.isArray(incoming[cat])) {
+          base[cat] = [...new Set(incoming[cat].map(x => String(x || '').trim()).filter(Boolean))];
+        }
+      });
+      return base;
+    }
+
+    function getSubcategoriesFor(catName) {
+      if (!state.subcategories || typeof state.subcategories !== 'object') {
+        state.subcategories = cloneDefaultSubcategories();
+      }
+      if (!Array.isArray(state.subcategories[catName])) {
+        state.subcategories[catName] = DEFAULT_SUBCATEGORIES[catName] ? [...DEFAULT_SUBCATEGORIES[catName]] : [];
+      }
+      return state.subcategories[catName];
+    }
+
+    function fillSubcategorySelect(selectEl, catName, selectedSub) {
+      if (!selectEl) return;
+      const subs = getSubcategoriesFor(catName);
+      let opts = `<option value="">子分類：不指定</option>`;
+      opts += subs.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (selectedSub && !subs.includes(selectedSub)) {
+        opts += `<option value="${escapeHtml(selectedSub)}">${escapeHtml(selectedSub)}</option>`;
+      }
+      selectEl.innerHTML = opts;
+      selectEl.value = selectedSub || '';
     }
 
     function fillAccountSelect(selectEl, selectedAcctId) {
@@ -1638,6 +1832,7 @@
       const p = state.presets.find(x => x.id === presetId);
       if (!p) return;
       if (p.category) currentCategory = p.category;
+      currentSubcategory = p.subcategory || '';
       if (p.accountId && state.accounts.some(a => a.id === p.accountId)) {
         currentAccountId = p.accountId;
       }
@@ -1651,6 +1846,7 @@
         amtInput.focus();
       }
       renderCategoryGrid();
+      renderSubcategoryStrip();
       renderAccountSelector();
     }
 
@@ -1666,7 +1862,9 @@
       document.getElementById('newPresetName').value = p ? p.name : '';
       document.getElementById('newPresetAmount').value = (p && p.amount) ? p.amount : '';
 
-      fillCategorySelect(catSelect, txType, p ? (p.category || currentCategory) : currentCategory);
+      const initCat = p ? (p.category || currentCategory) : currentCategory;
+      fillCategorySelect(catSelect, txType, initCat);
+      fillSubcategorySelect(document.getElementById('newPresetSubcategory'), initCat, p ? (p.subcategory || '') : currentSubcategory);
       fillAccountSelect(acctSelect, p ? (p.accountId || currentAccountId) : currentAccountId);
 
       delBtn.style.display = p ? 'block' : 'none';
@@ -1680,6 +1878,7 @@
       const amountVal = document.getElementById('newPresetAmount').value.trim();
       const amount = Number(amountVal) || 0;
       const category = document.getElementById('newPresetCategory').value || currentCategory;
+      const subcategory = document.getElementById('newPresetSubcategory').value || '';
       const accountId = document.getElementById('newPresetAccount').value || currentAccountId;
       if (!name) {
         showToast('請輸入品項名稱');
@@ -1692,6 +1891,7 @@
           existing.name = name;
           existing.amount = amount > 0 ? amount : '';
           existing.category = category;
+          existing.subcategory = subcategory;
           existing.accountId = accountId;
         }
       } else {
@@ -1700,6 +1900,7 @@
           name,
           type: currentEntryType,
           category,
+          subcategory,
           amount: amount > 0 ? amount : '',
           accountId
         });
@@ -1755,7 +1956,113 @@
 
     function selectCategory(cat) {
       currentCategory = cat;
+      currentSubcategory = '';
       renderCategoryGrid();
+      renderSubcategoryStrip();
+    }
+
+    function renderSubcategoryStrip() {
+      const strip = document.getElementById('subcategoryStrip');
+      const label = document.getElementById('subcatSectionLabel');
+      if (!strip) return;
+      if (label) label.textContent = `${currentCategory} · 子分類（選填 · 長按刪除）`;
+      const subs = getSubcategoriesFor(currentCategory);
+      if (currentSubcategory && !subs.includes(currentSubcategory)) {
+        currentSubcategory = '';
+      }
+      const pills = [
+        `<button type="button" class="subcat-pill ${currentSubcategory === '' ? 'selected' : ''}" onclick="selectSubcategory('')">不指定</button>`
+      ];
+      subs.forEach(sub => {
+        const safeSub = escapeHtml(sub);
+        const jsSub = JSON.stringify(sub).replace(/"/g, '&quot;');
+        pills.push(`
+          <button type="button" class="subcat-pill ${currentSubcategory === sub ? 'selected' : ''}"
+            onclick="if(!lpFired)selectSubcategory(${jsSub})"
+            ontouchstart="startLongPress(()=>confirmDeleteSubcategory(${jsSub}))"
+            ontouchend="cancelLongPress()"
+            ontouchmove="cancelLongPress()"
+            oncontextmenu="event.preventDefault();confirmDeleteSubcategory(${jsSub})">${safeSub}</button>
+        `);
+      });
+      strip.innerHTML = pills.join('');
+    }
+
+    function selectSubcategory(sub) {
+      currentSubcategory = currentSubcategory === sub ? '' : sub;
+      renderSubcategoryStrip();
+    }
+
+    function confirmDeleteSubcategory(sub) {
+      if (!sub) return;
+      if (!confirm(`移除【${currentCategory}】的子分類「${sub}」？（不影響已記的歷史流水）`)) return;
+      deleteSubcategoryItem(currentCategory, sub);
+    }
+
+    function deleteSubcategoryItem(catName, subName) {
+      const subs = getSubcategoriesFor(catName);
+      state.subcategories[catName] = subs.filter(s => s !== subName);
+      if (currentCategory === catName && currentSubcategory === subName) {
+        currentSubcategory = '';
+      }
+      saveState(true);
+      renderSubcatManageList();
+      showToast(`已移除子分類：${subName}`);
+    }
+
+    function openSubcatModal() {
+      document.getElementById('subcatModalTitle').textContent = `管理【${currentCategory}】子分類`;
+      document.getElementById('newSubcatInput').value = '';
+      renderSubcatManageList();
+      openModal('subcatModal');
+      setTimeout(() => document.getElementById('newSubcatInput').focus(), 100);
+    }
+
+    function renderSubcatManageList() {
+      const box = document.getElementById('subcatManageList');
+      if (!box) return;
+      const subs = getSubcategoriesFor(currentCategory);
+      if (subs.length === 0) {
+        box.innerHTML = `<span style="font-size:12px;color:var(--muted);">目前尚無子分類，請在下方新增</span>`;
+        return;
+      }
+      box.innerHTML = subs.map(sub => {
+        const jsCat = JSON.stringify(currentCategory).replace(/"/g, '&quot;');
+        const jsSub = JSON.stringify(sub).replace(/"/g, '&quot;');
+        return `
+          <span class="subcat-manage-chip">
+            <span>${escapeHtml(sub)}</span>
+            <button type="button" class="subcat-manage-del" onclick="deleteSubcategoryItem(${jsCat}, ${jsSub})" title="移除">✕</button>
+          </span>
+        `;
+      }).join('');
+    }
+
+    function saveSubcatModal() {
+      const input = document.getElementById('newSubcatInput');
+      const raw = input.value.trim();
+      if (!raw) {
+        showToast('請輸入子分類名稱');
+        return;
+      }
+      const names = raw.split(/[、,，\n]+/).map(s => s.trim()).filter(Boolean);
+      const subs = getSubcategoriesFor(currentCategory);
+      let added = [];
+      names.forEach(n => {
+        if (n.length <= 20 && !subs.includes(n)) {
+          subs.push(n);
+          added.push(n);
+        }
+      });
+      if (added.length === 0) {
+        showToast('子分類已存在或超過 20 字');
+        return;
+      }
+      currentSubcategory = added[0];
+      input.value = '';
+      saveState(true);
+      renderSubcatManageList();
+      showToast(`已新增子分類：${added.join('、')}`);
     }
 
     function submitQuickEntry() {
@@ -1774,6 +2081,7 @@
         date: dateVal,
         type: currentEntryType,
         category: currentCategory,
+        subcategory: currentSubcategory || '',
         amount: amt,
         accountId: currentAccountId,
         toAccountId: '',
@@ -1782,14 +2090,16 @@
         updatedAt: new Date().toISOString()
       };
 
+      const usedSub = currentSubcategory;
       state.transactions.unshift(tx);
       applyAccountDelta(currentAccountId, currentEntryType, amt, false);
 
       input.value = '';
       document.getElementById('entryNote').value = '';
+      currentSubcategory = '';
       input.blur();
       saveState(true);
-      showToast(`已記帳：${currentCategory} ${formatMoney(amt)}`);
+      showToast(`已記帳：${currentCategory}${usedSub ? ' · ' + usedSub : ''} ${formatMoney(amt)}`);
     }
 
     function deleteTransaction(id) {
@@ -1902,6 +2212,7 @@
         document.getElementById('editTxAmount').value = tx.amount;
         document.getElementById('editTxNote').value = tx.note || '';
         fillCategorySelect(document.getElementById('editTxCategory'), tx.type, tx.category);
+        fillSubcategorySelect(document.getElementById('editTxSubcategory'), tx.category, tx.subcategory || '');
         fillAccountSelect(document.getElementById('editTxAccount'), tx.accountId);
       }
 
@@ -1931,6 +2242,7 @@
 
       const newDate = document.getElementById('editTxDate').value || todayISO();
       const newCategory = document.getElementById('editTxCategory').value || tx.category;
+      const newSubcategory = document.getElementById('editTxSubcategory').value || '';
       const newAccountId = document.getElementById('editTxAccount').value || tx.accountId;
       const newNote = document.getElementById('editTxNote').value.trim();
 
@@ -1941,6 +2253,7 @@
       tx.date = newDate;
       tx.amount = newAmt;
       tx.category = newCategory;
+      tx.subcategory = newSubcategory;
       tx.accountId = newAccountId;
       tx.note = newNote;
       tx.updatedAt = new Date().toISOString();
@@ -2404,7 +2717,7 @@
             <div class="tx-avatar">${iconHtml}</div>
             <div class="tx-info">
               <div class="tx-title">
-                <span>${t.category}</span>
+                <span>${escapeHtml(t.category)}${t.subcategory ? `<span class="subcat-sep">·</span><span class="subcat-name">${escapeHtml(t.subcategory)}</span>` : ''}</span>
                 <span class="tag ${isCard ? 'tag-credit' : ''}">${acct.name}</span>
                 ${t.source === 'recurring' ? '<span class="tag">週期</span>' : ''}
                 ${t.source === 'payable' ? '<span class="tag">待付結清</span>' : ''}
@@ -2435,21 +2748,41 @@
 
       const filtered = state.transactions.filter(t => isTxInPeriod(t.date, statsPeriod, statsCursorDate));
       let totalIn = 0, totalOut = 0;
-      const expByCat = {}, expByAcct = {}, incByCat = {};
+      const expByCat = {}, expByCatSub = {}, expByAcct = {}, incByCat = {}, incByCatSub = {};
 
       filtered.forEach(t => {
         if (t.type === 'transfer') return;
         const amt = Number(t.amount) || 0;
+        const subKey = String(t.subcategory || '').trim();
         if (t.type === 'income') {
           totalIn += amt;
           incByCat[t.category] = (incByCat[t.category] || 0) + amt;
+          if (!incByCatSub[t.category]) incByCatSub[t.category] = {};
+          incByCatSub[t.category][subKey] = (incByCatSub[t.category][subKey] || 0) + amt;
         } else {
           totalOut += amt;
           expByCat[t.category] = (expByCat[t.category] || 0) + amt;
+          if (!expByCatSub[t.category]) expByCatSub[t.category] = {};
+          expByCatSub[t.category][subKey] = (expByCatSub[t.category][subKey] || 0) + amt;
           const acctName = getAccountById(t.accountId).name;
           expByAcct[acctName] = (expByAcct[acctName] || 0) + amt;
         }
       });
+
+      function renderSubBreakdownHtml(subMap, catTotal) {
+        if (!subMap) return '';
+        const keys = Object.keys(subMap);
+        if (!keys.some(k => k !== '')) return '';
+        const items = Object.entries(subMap).sort((a, b) => {
+          if (a[0] === '') return 1;
+          if (b[0] === '') return -1;
+          return b[1] - a[1];
+        });
+        return `<div class="stat-sub-list">${items.map(([sub, sAmt]) => {
+          const sPct = catTotal > 0 ? Math.round((sAmt / catTotal) * 100) : 0;
+          return `<div class="stat-sub-row"><span>${escapeHtml(sub || '未指定')} (${sPct}%)</span><span>${formatMoney(sAmt)}</span></div>`;
+        }).join('')}</div>`;
+      }
 
       const net = totalIn - totalOut;
       const saveRate = totalIn > 0 ? Math.round((net / totalIn) * 100) : 0;
@@ -2467,10 +2800,11 @@
             return `
               <div class="stat-row">
                 <div class="stat-head">
-                  <span style="display:inline-flex;align-items:center;gap:6px;">${getCategoryIcon(cat, 13)} ${cat} (${pct}%)</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">${getCategoryIcon(cat, 13)} ${escapeHtml(cat)} (${pct}%)</span>
                   <strong>${formatMoney(amt)}</strong>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:var(--expense);"></div></div>
+                ${renderSubBreakdownHtml(expByCatSub[cat], amt)}
               </div>
             `;
           }).join('');
@@ -2483,7 +2817,7 @@
             return `
               <div class="stat-row">
                 <div class="stat-head">
-                  <span>${name} (${pct}%)</span>
+                  <span>${escapeHtml(name)} (${pct}%)</span>
                   <strong>${formatMoney(amt)}</strong>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:var(--warn);"></div></div>
@@ -2499,10 +2833,11 @@
             return `
               <div class="stat-row">
                 <div class="stat-head">
-                  <span style="display:inline-flex;align-items:center;gap:6px;">${getCategoryIcon(cat, 13)} ${cat} (${pct}%)</span>
+                  <span style="display:inline-flex;align-items:center;gap:6px;">${getCategoryIcon(cat, 13)} ${escapeHtml(cat)} (${pct}%)</span>
                   <strong>${formatMoney(amt)}</strong>
                 </div>
                 <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:var(--income);"></div></div>
+                ${renderSubBreakdownHtml(incByCatSub[cat], amt)}
               </div>
             `;
           }).join('');
@@ -2632,6 +2967,7 @@
       renderPresetStrip();
       renderAccountSelector();
       renderCategoryGrid();
+      renderSubcategoryStrip();
 
       const selDate = document.getElementById('entryDate').value || todayISO();
       let dIn = 0, dOut = 0;
@@ -2897,7 +3233,8 @@
             accounts: state.accounts,
             presets: state.presets,
             recurring: state.recurring,
-            payables: state.payables
+            payables: state.payables,
+            subcategories: state.subcategories
           })
         });
         const data = await res.json();
@@ -2943,11 +3280,26 @@
             await pushToGoogleSheet(true);
             return;
           }
-          state.transactions = Array.isArray(data.transactions) ? data.transactions : [];
+          const localTxSub = new Map(state.transactions.map(t => [t.id, t.subcategory || '']));
+          const localPresetSub = new Map(state.presets.map(p => [p.id, p.subcategory || '']));
+          state.transactions = Array.isArray(data.transactions)
+            ? data.transactions.map(t => ({
+                ...t,
+                subcategory: Object.prototype.hasOwnProperty.call(t, 'subcategory') ? (t.subcategory || '') : (localTxSub.get(t.id) || '')
+              }))
+            : [];
           if (Array.isArray(data.accounts) && data.accounts.length > 0) state.accounts = data.accounts;
-          if (Array.isArray(data.presets) && data.presets.length > 0) state.presets = data.presets;
+          if (Array.isArray(data.presets) && data.presets.length > 0) {
+            state.presets = data.presets.map(p => ({
+              ...p,
+              subcategory: Object.prototype.hasOwnProperty.call(p, 'subcategory') ? (p.subcategory || '') : (localPresetSub.get(p.id) || '')
+            }));
+          }
           state.recurring = Array.isArray(data.recurring) ? data.recurring : [];
           state.payables = Array.isArray(data.payables) ? data.payables : [];
+          if (data.subcategories && typeof data.subcategories === 'object' && Object.keys(data.subcategories).length > 0) {
+            state.subcategories = mergeSubcategories(data.subcategories);
+          }
           saveState(false);
           setSyncBadge('ok', '已同步');
           const logEl = document.getElementById('syncLogText');
@@ -2965,11 +3317,12 @@
     }
 
     function exportCSV() {
-      const headers = ['日期', '類型', '類別', '付款/入帳帳戶', '金額', '備註', '來源'];
+      const headers = ['日期', '類型', '類別', '子分類', '付款/入帳帳戶', '金額', '備註', '來源'];
       const rows = state.transactions.map(t => [
         t.date,
         t.type === 'income' ? '收入' : (t.type === 'transfer' ? '繳卡費/轉帳' : '支出'),
         t.category,
+        t.subcategory || '',
         getAccountById(t.accountId).name,
         t.amount,
         `"${String(t.note || '').replace(/"/g, '""')}"`,
