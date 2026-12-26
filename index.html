@@ -1148,7 +1148,7 @@
             <option value="quarterly">每季 (每3個月)</option>
             <option value="yearly">每年固定</option>
           </select>
-          <input type="number" inputmode="numeric" id="recDay" class="input" min="1" max="28" value="1" placeholder="扣款日(1-28)" />
+          <input type="number" inputmode="numeric" id="recDay" class="input" min="1" max="31" value="1" placeholder="扣款日(1-31)" title="若當月無該日期，自動於月底入帳" />
         </div>
         <div class="form-row">
           <select id="recAccountSelect"></select>
@@ -1383,7 +1383,7 @@
           <option value="quarterly">每季 (每3個月)</option>
           <option value="yearly">每年固定</option>
         </select>
-        <input type="number" inputmode="numeric" id="editRecDay" class="input" min="1" max="28" placeholder="扣款日(1-28)" />
+        <input type="number" inputmode="numeric" id="editRecDay" class="input" min="1" max="31" placeholder="扣款日(1-31)" title="若當月無該日期，自動於月底入帳" />
       </div>
       <div class="form-row" style="margin-bottom:14px;">
         <select id="editRecAccount"></select>
@@ -2273,7 +2273,7 @@
       document.getElementById('editRecName').value = r.name || '';
       document.getElementById('editRecAmount').value = r.amount || '';
       document.getElementById('editRecCycle').value = r.cycle || 'monthly';
-      document.getElementById('editRecDay').value = r.BillingDay || 1;
+      document.getElementById('editRecDay').value = normalizeBillingDay(r.BillingDay);
       document.getElementById('editRecCategory').value = r.category || '訂閱固定';
       fillAccountSelect(document.getElementById('editRecAccount'), r.accountId);
 
@@ -2289,7 +2289,7 @@
       const name = document.getElementById('editRecName').value.trim();
       const amount = Number(document.getElementById('editRecAmount').value);
       const cycle = document.getElementById('editRecCycle').value || 'monthly';
-      const day = Math.min(28, Math.max(1, Number(document.getElementById('editRecDay').value) || 1));
+      const day = normalizeBillingDay(document.getElementById('editRecDay').value);
       const accountId = document.getElementById('editRecAccount').value || r.accountId;
       const category = document.getElementById('editRecCategory').value.trim() || '訂閱固定';
 
@@ -2424,18 +2424,33 @@
       saveState(true);
     }
 
+    function getDaysInMonth(year, month1Based) {
+      return new Date(year, month1Based, 0).getDate();
+    }
+
+    function normalizeBillingDay(value) {
+      const num = Math.floor(Number(value));
+      if (!Number.isFinite(num) || num < 1) return 1;
+      return Math.min(31, num);
+    }
+
+    function getEffectiveBillingDay(billingDay, year, month1Based) {
+      return Math.min(normalizeBillingDay(billingDay), getDaysInMonth(year, month1Based));
+    }
+
     function runRecurringEngine(manualNotice = false) {
       const now = new Date();
-      const currentYM = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const year = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const currentYM = `${year}-${String(m).padStart(2, '0')}`;
       const todayDay = now.getDate();
       let generatedCount = 0;
 
       state.recurring.forEach(item => {
         if (item.active === false) return;
-        const billDay = Number(item.BillingDay) || 1;
+        const billDay = getEffectiveBillingDay(item.BillingDay, year, m);
         if (todayDay < billDay) return;
 
-        const m = now.getMonth() + 1;
         let shouldTriggerThisMonth = false;
         if (item.cycle === 'monthly') shouldTriggerThisMonth = true;
         else if (item.cycle === 'quarterly') {
@@ -2484,7 +2499,7 @@
       const name = document.getElementById('recName').value.trim();
       const amount = Number(document.getElementById('recAmount').value);
       const cycle = document.getElementById('recCycle').value;
-      const day = Math.min(28, Math.max(1, Number(document.getElementById('recDay').value) || 1));
+      const day = normalizeBillingDay(document.getElementById('recDay').value);
       const type = document.getElementById('recType').value;
       const accountId = document.getElementById('recAccountSelect').value || 'acct_card';
       const category = document.getElementById('recCategory').value.trim() || '訂閱固定';
@@ -3111,7 +3126,7 @@
                   <div class="tx-info">
                     <div class="tx-title">
                       <span>${r.name}</span>
-                      <span class="tag">${cycleMap[r.cycle] || r.cycle} ${r.BillingDay}號</span>
+                      <span class="tag">${cycleMap[r.cycle] || r.cycle} ${normalizeBillingDay(r.BillingDay)}號${normalizeBillingDay(r.BillingDay) >= 29 ? '·月底對齊' : ''}</span>
                       <span class="tag ${acct.kind === 'credit' ? 'tag-credit' : ''}">${acct.name}</span>
                     </div>
                     <div class="tx-sub">${r.category} · 上次入帳: ${r.lastGeneratedMonth || '尚未觸發'}</div>
