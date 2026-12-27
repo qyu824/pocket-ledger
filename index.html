@@ -1024,6 +1024,99 @@
     .cal-cell.heat-hi { background: rgba(251, 113, 133, 0.19); border-color: rgba(251, 113, 133, 0.46); }
     .cal-cell.selected { border-color: var(--primary) !important; box-shadow: 0 0 0 1px var(--primary); }
 
+    /* === V3 FEATURES: CALC, SAFE-TO-SPEND, PRIVACY EYE, PACING CURVE === */
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .icon-toggle-btn {
+      width: 34px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--muted); cursor: pointer; padding: 0; flex-shrink: 0;
+    }
+    .icon-toggle-btn[aria-pressed="true"] {
+      color: var(--warn); border-color: rgba(251, 191, 36, 0.45); background: var(--warn-soft);
+    }
+    .icon-toggle-btn svg { display: block; }
+
+    /* Feature #1: Inline mini calculator */
+    #tab-entry .amount-box { padding: 5px 10px; margin-bottom: 4px; min-height: 44px; gap: 6px; }
+    #tab-entry .amount-input { font-size: 21px; }
+    .amt-eval-preview {
+      font-size: 12px; font-weight: 700; color: var(--income); background: var(--income-soft);
+      border: 1px solid rgba(52, 211, 153, 0.28); border-radius: 7px; padding: 2px 7px;
+      white-space: nowrap; font-variant-numeric: tabular-nums; flex-shrink: 0;
+    }
+    .amt-eval-preview.err {
+      color: var(--expense); background: var(--expense-soft); border-color: rgba(251, 113, 133, 0.35);
+    }
+    .amt-eval-preview[hidden] { display: none; }
+    .calc-ops {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px;
+    }
+    .calc-op-btn {
+      height: 24px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+    }
+    .calc-op-btn:active { background: var(--surface-3); }
+    #tab-entry .cat-tile { min-height: 44px; padding: 5px 2px; }
+    #tab-entry .primary-cta { min-height: 44px; padding: 10px; }
+
+    /* Feature #2: Safe-to-Spend inside banner */
+    .hero-safe-strip {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; padding: 7px 10px; border-radius: 9px;
+      background: var(--income-soft); border: 1px solid rgba(52, 211, 153, 0.28);
+      font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums;
+    }
+    .hero-safe-strip.neg {
+      background: var(--expense-soft); border-color: rgba(251, 113, 133, 0.34);
+    }
+    .hero-safe-strip strong { font-size: 13.5px; color: var(--income); }
+    .hero-safe-strip.neg strong { color: var(--expense); }
+
+    /* Feature #3: Privacy eye blur mask (zero DOM value mutation) */
+    body.privacy-mode .pulse-net,
+    body.privacy-mode .wallet-net-val,
+    body.privacy-mode .wallet-sub-val,
+    body.privacy-mode .acct-card-bal,
+    body.privacy-mode .acct-bal,
+    body.privacy-mode .tx-amount,
+    body.privacy-mode .tx-amt,
+    body.privacy-mode .pending-chip strong,
+    body.privacy-mode .pulse-sub,
+    body.privacy-mode .daily-nums,
+    body.privacy-mode .hero-safe-strip strong,
+    body.privacy-mode #statCatTotal,
+    body.privacy-mode #totalTrueNetWorth,
+    body.privacy-mode #totalCashBankVal,
+    body.privacy-mode .cal-amounts,
+    body.privacy-mode .pacing-delta,
+    body.privacy-mode .stat-head span:last-child,
+    body.privacy-mode #statsInsightText {
+      filter: blur(5.5px);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Feature #4: Copilot-style Pacing Curve SVG */
+    .pacing-card {
+      margin-top: 9px; padding: 9px 10px 7px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border);
+    }
+    .pacing-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px;
+    }
+    .pacing-title { font-size: 11px; font-weight: 700; color: var(--muted); }
+    .pacing-delta {
+      font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: var(--surface-2); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums;
+    }
+    .pacing-delta.good { background: var(--income-soft); color: var(--income); }
+    .pacing-delta.over { background: var(--expense-soft); color: var(--expense); }
+    .pacing-svg-box svg { display: block; width: 100%; height: 68px; }
+    .pacing-legend {
+      display: flex; gap: 10px; justify-content: flex-end; font-size: 10px; color: var(--muted); margin-top: 2px;
+    }
+
     .bottom-nav { padding: 6px 8px calc(6px + env(safe-area-inset-bottom) * 0.45); }
     .nav-item { min-height: 50px; padding: 6px 0; }
   </style>
@@ -1044,10 +1137,15 @@
       </span>
       <span>精簡記帳</span>
     </div>
-    <button id="syncStatusBtn" class="cloud-pill" onclick="switchTab('settings')">
-      <span class="status-dot"></span>
-      <span id="syncStatusText">未連結雲端</span>
-    </button>
+    <div class="header-actions">
+      <button type="button" id="privacyToggleBtn" class="icon-toggle-btn" aria-pressed="false" aria-label="切換隱私遮罩" title="隱藏／顯示金額" onclick="togglePrivacyMode()">
+        <svg id="privacyEyeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <button id="syncStatusBtn" class="cloud-pill" onclick="switchTab('settings')">
+        <span class="status-dot"></span>
+        <span id="syncStatusText">未連結雲端</span>
+      </button>
+    </div>
   </header>
 
   <div class="container">
@@ -1090,6 +1188,10 @@
           <span class="wallet-sub-val val-out" id="heroExpense">$0</span>
         </div>
       </div>
+      <div id="heroSafeStrip" class="hero-safe-strip">
+        <span>真正可花（現金＋活存−卡費−待付）</span>
+        <strong id="heroSafeToSpend">$0</strong>
+      </div>
       <div class="wallet-pending-strip">
         <div class="pending-chip" onclick="switchTab('settings')">
           <span>待繳卡費</span>
@@ -1120,15 +1222,24 @@
         <div class="amount-box">
           <span class="currency-sign">$</span>
           <input
-            type="number"
+            type="text"
             inputmode="decimal"
+            autocomplete="off"
             enterkeyhint="done"
             id="entryAmountInput"
             class="amount-input"
-            placeholder="輸入金額..."
+            placeholder="輸入金額或算式..."
+            oninput="updateAmtEvalPreview()"
             onkeydown="if(event.key==='Enter'){event.preventDefault();submitQuickEntry();}"
           />
+          <span id="amtEvalPreview" class="amt-eval-preview" hidden></span>
           <button class="clear-amt-btn" onclick="clearAmountInput()" title="清除">✕</button>
+        </div>
+        <div class="calc-ops" aria-label="快速算式鍵">
+          <button type="button" class="calc-op-btn" onclick="appendCalcOp('+')">＋</button>
+          <button type="button" class="calc-op-btn" onclick="appendCalcOp('-')">−</button>
+          <button type="button" class="calc-op-btn" onclick="appendCalcOp('*')">×</button>
+          <button type="button" class="calc-op-btn" onclick="appendCalcOp('/')">÷</button>
         </div>
 
         <div class="section-row">
@@ -1214,6 +1325,14 @@
         <div class="stats-insight-card" id="statsInsightCard">
           <span class="stats-insight-kicker">本期可控支出洞察（排除固定房租／訂閱）</span>
           <span id="statsInsightText">尚無支出紀錄。</span>
+        </div>
+        <div class="pacing-card" id="pacingCard">
+          <div class="pacing-head">
+            <span class="pacing-title">消費速度線（累積支出）</span>
+            <span class="pacing-delta" id="pacingDeltaPill">計算中</span>
+          </div>
+          <div class="pacing-svg-box" id="pacingSvgBox"></div>
+          <div class="pacing-legend" id="pacingLegend"></div>
         </div>
       </div>
 
@@ -1955,7 +2074,204 @@
     function clearAmountInput() {
       const input = document.getElementById('entryAmountInput');
       input.value = '';
+      updateAmtEvalPreview();
       input.focus();
+    }
+
+    // === Feature #1: Safe arithmetic recursive-descent parser (NO eval) ===
+    function evalAmountExpr(raw) {
+      const s = String(raw || '')
+        .replace(/\s+/g, '')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/[−–—]/g, '-')
+        .replace(/,/g, '');
+      if (!s || !/^[0-9+\-*/.()]+$/.test(s)) return NaN;
+      let i = 0;
+      function parseExpr() {
+        let v = parseTerm();
+        while (i < s.length && (s[i] === '+' || s[i] === '-')) {
+          const op = s[i++];
+          const r = parseTerm();
+          v = op === '+' ? v + r : v - r;
+        }
+        return v;
+      }
+      function parseTerm() {
+        let v = parseFactor();
+        while (i < s.length && (s[i] === '*' || s[i] === '/')) {
+          const op = s[i++];
+          const r = parseFactor();
+          if (op === '/') {
+            if (r === 0) return NaN;
+            v = v / r;
+          } else v = v * r;
+        }
+        return v;
+      }
+      function parseFactor() {
+        if (s[i] === '+') { i++; return parseFactor(); }
+        if (s[i] === '-') { i++; return -parseFactor(); }
+        if (s[i] === '(') {
+          i++;
+          const v = parseExpr();
+          if (s[i] !== ')') return NaN;
+          i++;
+          return v;
+        }
+        const start = i;
+        let dot = false;
+        while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) {
+          if (s[i] === '.') { if (dot) return NaN; dot = true; }
+          i++;
+        }
+        if (i === start) return NaN;
+        const n = parseFloat(s.slice(start, i));
+        return Number.isFinite(n) ? n : NaN;
+      }
+      const val = parseExpr();
+      if (i !== s.length || !Number.isFinite(val)) return NaN;
+      return Math.round(val * 100) / 100;
+    }
+
+    function updateAmtEvalPreview() {
+      const input = document.getElementById('entryAmountInput');
+      const el = document.getElementById('amtEvalPreview');
+      if (!input || !el) return;
+      const raw = String(input.value || '').trim();
+      const hasOp = /[+\-*/×÷−]/.test(raw);
+      if (!raw || !hasOp) {
+        el.hidden = true;
+        el.classList.remove('err');
+        el.textContent = '';
+        return;
+      }
+      const val = evalAmountExpr(raw);
+      el.hidden = false;
+      if (!Number.isFinite(val) || val <= 0) {
+        el.classList.add('err');
+        el.textContent = '算式無效';
+      } else {
+        el.classList.remove('err');
+        el.textContent = '= ' + formatMoney(val);
+      }
+    }
+
+    function appendCalcOp(op) {
+      const input = document.getElementById('entryAmountInput');
+      if (!input) return;
+      const cur = String(input.value || '').trim();
+      if (!cur) { input.focus(); return; }
+      if (/[+\-*/×÷−]$/.test(cur)) input.value = cur.slice(0, -1) + op;
+      else input.value = cur + op;
+      updateAmtEvalPreview();
+      input.focus();
+    }
+
+    // === Feature #3: Header Privacy Eye Mode ===
+    const PRIVACY_KEY = 'POCKET_LEDGER_PRIVACY_V1';
+    const EYE_OPEN_SVG = '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>';
+    const EYE_OFF_SVG = '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>';
+    function applyPrivacyMode(on) {
+      document.body.classList.toggle('privacy-mode', !!on);
+      const btn = document.getElementById('privacyToggleBtn');
+      const ico = document.getElementById('privacyEyeIcon');
+      if (btn) btn.setAttribute('aria-pressed', String(!!on));
+      if (ico) ico.innerHTML = on ? EYE_OFF_SVG : EYE_OPEN_SVG;
+    }
+    function togglePrivacyMode() {
+      const next = !document.body.classList.contains('privacy-mode');
+      applyPrivacyMode(next);
+      try { localStorage.setItem(PRIVACY_KEY, next ? '1' : '0'); } catch {}
+    }
+
+    // === Feature #4: Copilot-style Native SVG Spending Pacing Curve ===
+    function monthCumExpenseSeries(year, month1, maxDay) {
+      const prefix = `${year}-${String(month1).padStart(2, '0')}-`;
+      const days = new Date(year, month1, 0).getDate();
+      const cap = Math.min(days, maxDay);
+      const daily = new Array(days + 1).fill(0);
+      state.transactions.forEach(t => {
+        if (t.type !== 'expense' || !t.date || !t.date.startsWith(prefix)) return;
+        const d = Number(t.date.slice(8, 10));
+        if (d >= 1 && d <= days) daily[d] += Number(t.amount) || 0;
+      });
+      const out = [];
+      let sum = 0;
+      for (let d = 1; d <= cap; d++) {
+        sum += daily[d];
+        out.push(sum);
+      }
+      return { days, series: out, total: sum };
+    }
+
+    function renderPacingChart(year, month1, periodIncome) {
+      const card = document.getElementById('pacingCard');
+      const box = document.getElementById('pacingSvgBox');
+      const pill = document.getElementById('pacingDeltaPill');
+      const leg = document.getElementById('pacingLegend');
+      if (!card || !box || !pill || !leg) return;
+      if (statsPeriod !== 'month') { card.style.display = 'none'; return; }
+      card.style.display = 'block';
+
+      const now = new Date();
+      const isCurMo = (year === now.getFullYear() && month1 === now.getMonth() + 1);
+      const daysInMo = new Date(year, month1, 0).getDate();
+      const upto = isCurMo ? now.getDate() : daysInMo;
+      const cur = monthCumExpenseSeries(year, month1, upto);
+
+      const prevDate = new Date(year, month1 - 2, 1);
+      const prev = monthCumExpenseSeries(prevDate.getFullYear(), prevDate.getMonth() + 1, new Date(prevDate.getFullYear(), prevDate.getMonth() + 1, 0).getDate());
+      const hasPrev = prev.total > 0;
+
+      const W = 320, H = 68, pL = 4, pR = 6, pT = 8, pB = 16;
+      const plotW = W - pL - pR, plotH = H - pT - pB;
+      const refAtDay = (d) => {
+        if (hasPrev) {
+          const idx = Math.min(prev.series.length, d) - 1;
+          return idx >= 0 ? prev.series[idx] : 0;
+        }
+        const idealTotal = Math.max(periodIncome, cur.total, 1);
+        return (idealTotal / daysInMo) * d;
+      };
+      const maxRef = hasPrev ? prev.total : Math.max(periodIncome, cur.total, 1);
+      const maxY = Math.max(cur.total, maxRef, 1);
+      const xOf = (d) => pL + ((d - 1) / Math.max(1, daysInMo - 1)) * plotW;
+      const yOf = (v) => pT + plotH - (Math.min(v, maxY) / maxY) * plotH;
+
+      const refPts = [];
+      for (let d = 1; d <= daysInMo; d++) refPts.push(`${xOf(d).toFixed(1)},${yOf(refAtDay(d)).toFixed(1)}`);
+      const curPts = cur.series.map((v, idx) => `${xOf(idx + 1).toFixed(1)},${yOf(v).toFixed(1)}`);
+      const lastV = cur.series.length ? cur.series[cur.series.length - 1] : 0;
+      const lastX = xOf(Math.max(1, cur.series.length)).toFixed(1);
+      const lastY = yOf(lastV).toFixed(1);
+
+      const refToday = refAtDay(Math.max(1, upto));
+      const delta = Math.round(lastV - refToday);
+      pill.classList.remove('good', 'over');
+      if (hasPrev) {
+        if (delta <= 0) {
+          pill.classList.add('good');
+          pill.textContent = `比上月同期少 ${formatMoney(Math.abs(delta))}`;
+        } else {
+          pill.classList.add('over');
+          pill.textContent = `比上月同期多 ${formatMoney(delta)}`;
+        }
+      } else {
+        pill.textContent = '對照本月均速線';
+      }
+
+      const lineColor = delta <= 0 ? '#34d399' : '#fb7185';
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" aria-label="消費速度線">
+        <line x1="${pL}" y1="${pT + plotH}" x2="${W - pR}" y2="${pT + plotH}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <polyline points="${refPts.join(' ')}" fill="none" stroke="rgba(139,148,165,0.65)" stroke-width="1.5" stroke-dasharray="4 3"/>
+        <polyline points="${curPts.join(' ')}" fill="none" stroke="${lineColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${lastX}" cy="${lastY}" r="3.5" fill="${lineColor}"/>
+        <text x="${pL}" y="${H - 3}" fill="#8b94a5" font-size="9">1日</text>
+        <text x="${xOf(15).toFixed(1)}" y="${H - 3}" fill="#8b94a5" font-size="9" text-anchor="middle">15日</text>
+        <text x="${W - pR}" y="${H - 3}" fill="#8b94a5" font-size="9" text-anchor="end">${daysInMo}日</text>
+      </svg>`;
+      leg.innerHTML = `<span><i style="display:inline-block;width:10px;height:2px;background:${lineColor};vertical-align:middle;margin-right:3px;"></i>本月</span><span><i style="display:inline-block;width:10px;border-top:1.5px dashed #8b94a5;vertical-align:middle;margin-right:3px;"></i>${hasPrev ? '上月同期' : '理想均速'}</span>`;
     }
 
     // 長按手勢判斷
@@ -2317,10 +2633,10 @@
 
     function submitQuickEntry() {
       const input = document.getElementById('entryAmountInput');
-      const amt = Number(input.value);
-      if (!amt || amt <= 0) {
+      const amt = evalAmountExpr(input.value);
+      if (!Number.isFinite(amt) || amt <= 0) {
         input.focus();
-        showToast('請先輸入金額');
+        showToast(/[+\-*/×÷−]/.test(String(input.value || '')) ? '算式無效，請檢查後重試' : '請先輸入金額');
         return;
       }
       const dateVal = document.getElementById('entryDate').value || todayISO();
@@ -2345,6 +2661,7 @@
       applyAccountDelta(currentAccountId, currentEntryType, amt, false);
 
       input.value = '';
+      updateAmtEvalPreview();
       document.getElementById('entryNote').value = '';
       currentSubcategory = '';
       input.blur();
@@ -3076,6 +3393,7 @@
           insEl.textContent = `扣除固定 ${formatMoney(fixedSum)} 後，可控花費 ${formatMoney(ctrlSum)}；最大項「${topCat}」${formatMoney(topVal)}（占 ${share}%）。`;
         }
       }
+      renderPacingChart(y, m, totalIn);
       document.getElementById('statCatTotal').textContent = formatMoney(totalOut);
 
       const expEntries = Object.entries(expByCat).sort((a, b) => b[1] - a[1]);
@@ -3262,7 +3580,15 @@
       const pPace = document.getElementById('pulsePacePill');
       if (pPace) { pPace.textContent = `過 ${timePct}% · 花 ${spendPct}%`; pPace.classList.toggle('warn', spendPct > timePct); }
       const pFlow = document.getElementById('pulseFlowText');
-      if (pFlow) pFlow.textContent = `收 ${formatMoney(mIn)} · 支 ${formatMoney(mOut)}`;
+      const creditOwed = state.accounts.filter(a => a.kind === 'credit').reduce((s, a) => s + Math.max(0, Number(a.balance) || 0), 0);
+      const safeToSpend = cashTotal - creditOwed - payablesTotal;
+      const daysLeft = Math.max(1, daysInMo - now.getDate() + 1);
+      const dailySafe = Math.floor(Math.max(0, pNet) / daysLeft);
+      if (pFlow) pFlow.textContent = `可花 ${formatMoney(safeToSpend)} · 日均 ${formatMoney(dailySafe)}`;
+      const safeEl = document.getElementById('heroSafeToSpend');
+      const safeStrip = document.getElementById('heroSafeStrip');
+      if (safeEl) safeEl.textContent = formatMoney(safeToSpend);
+      if (safeStrip) safeStrip.classList.toggle('neg', safeToSpend < 0);
       const pPend = document.getElementById('pulsePendingText');
       if (pPend) pPend.innerHTML = `待繳 <strong>${formatMoney(Math.abs(creditDueTotal) + payablesTotal)}</strong> ›`;
       const totFlow = Math.max(mIn, mOut, 1);
@@ -3659,6 +3985,7 @@
       loadState();
       runRecurringEngine(false);
       currentSubcategory = defaultSubcatForTime(currentCategory);
+      try { if (localStorage.getItem(PRIVACY_KEY) === '1') applyPrivacyMode(true); } catch {}
       renderAll();
       if (state.gasUrl && state.gasPasscode) {
         pullFromGoogleSheet(true);
