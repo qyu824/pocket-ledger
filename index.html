@@ -989,8 +989,6 @@
     #tab-entry .section-row { margin-bottom: 4px; }
     #tab-entry .preset-strip { padding: 1px 0 6px; margin-bottom: 4px; gap: 6px; }
     #tab-entry .preset-pill { min-height: 34px; padding: 5px 10px; font-size: 12px; border-radius: 9px; }
-    #tab-entry .amount-box { padding: 6px 10px; margin-bottom: 8px; min-height: 46px; }
-    #tab-entry .amount-input { font-size: 22px; }
     #tab-entry .acct-strip { padding-bottom: 6px; margin-bottom: 6px; gap: 6px; }
     #tab-entry .acct-card { padding: 6px 9px; min-width: 96px; }
     #tab-entry .acct-name { font-size: 11.5px; }
@@ -1037,8 +1035,10 @@
     .icon-toggle-btn svg { display: block; }
 
     /* Feature #1: Inline mini calculator */
-    #tab-entry .amount-box { padding: 5px 10px; margin-bottom: 4px; min-height: 44px; gap: 6px; }
-    #tab-entry .amount-input { font-size: 21px; }
+    #tab-entry .amount-box { padding: 10px 14px; margin-bottom: 8px; min-height: 58px; border-radius: 14px; gap: 8px; }
+    #tab-entry .currency-sign { font-size: 24px; margin-right: 4px; }
+    #tab-entry .amount-input { font-size: 30px; line-height: 1.2; }
+    #tab-entry .amount-input::placeholder { font-size: 17px; }
     .amt-eval-preview {
       font-size: 12px; font-weight: 700; color: var(--income); background: var(--income-soft);
       border: 1px solid rgba(52, 211, 153, 0.28); border-radius: 7px; padding: 2px 7px;
@@ -1049,11 +1049,12 @@
     }
     .amt-eval-preview[hidden] { display: none; }
     .calc-ops {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 7px;
+      display: none; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: -2px; margin-bottom: 8px;
     }
+    .calc-ops.open { display: grid; }
     .calc-op-btn {
-      height: 24px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 700;
+      height: 30px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 700;
       display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
     }
     .calc-op-btn:active { background: var(--surface-3); }
@@ -1229,17 +1230,19 @@
             id="entryAmountInput"
             class="amount-input"
             placeholder="輸入金額或算式..."
+            onfocus="syncCalcOpsVisibility(true)"
+            onblur="syncCalcOpsVisibility(false)"
             oninput="updateAmtEvalPreview()"
             onkeydown="if(event.key==='Enter'){event.preventDefault();submitQuickEntry();}"
           />
           <span id="amtEvalPreview" class="amt-eval-preview" hidden></span>
           <button class="clear-amt-btn" onclick="clearAmountInput()" title="清除">✕</button>
         </div>
-        <div class="calc-ops" aria-label="快速算式鍵">
-          <button type="button" class="calc-op-btn" onclick="appendCalcOp('+')">＋</button>
-          <button type="button" class="calc-op-btn" onclick="appendCalcOp('-')">−</button>
-          <button type="button" class="calc-op-btn" onclick="appendCalcOp('*')">×</button>
-          <button type="button" class="calc-op-btn" onclick="appendCalcOp('/')">÷</button>
+        <div class="calc-ops" id="calcOpsStrip" aria-label="快速算式鍵">
+          <button type="button" class="calc-op-btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="appendCalcOp('+')">＋</button>
+          <button type="button" class="calc-op-btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="appendCalcOp('-')">−</button>
+          <button type="button" class="calc-op-btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="appendCalcOp('*')">×</button>
+          <button type="button" class="calc-op-btn" onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()" onclick="appendCalcOp('/')">÷</button>
         </div>
 
         <div class="section-row">
@@ -2134,10 +2137,19 @@
       return Math.round(val * 100) / 100;
     }
 
+    function syncCalcOpsVisibility(isFocused) {
+      const strip = document.getElementById('calcOpsStrip');
+      const input = document.getElementById('entryAmountInput');
+      if (!strip || !input) return;
+      const shouldOpen = isFocused === true || document.activeElement === input || String(input.value || '').trim().length > 0;
+      strip.classList.toggle('open', shouldOpen);
+    }
+
     function updateAmtEvalPreview() {
       const input = document.getElementById('entryAmountInput');
       const el = document.getElementById('amtEvalPreview');
       if (!input || !el) return;
+      syncCalcOpsVisibility();
       const raw = String(input.value || '').trim();
       const hasOp = /[+\-*/×÷−]/.test(raw);
       if (!raw || !hasOp) {
@@ -2665,6 +2677,7 @@
       document.getElementById('entryNote').value = '';
       currentSubcategory = '';
       input.blur();
+      syncCalcOpsVisibility(false);
       saveCatAcctMap(currentCategory, currentAccountId);
       saveState(true);
       const tOut = todayExpenseTotal();
