@@ -11,6 +11,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <title>精簡記帳 Pocket Ledger</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #0b0d12;
@@ -45,11 +48,13 @@
       padding: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      font-family: "Plus Jakarta Sans", "Chiron GoRound TC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
       overscroll-behavior-y: none;
       -webkit-font-smoothing: antialiased;
       overflow-x: clip;
     }
+
+    button, input, select, textarea { font-family: inherit; }
 
     body {
       max-width: 460px;
