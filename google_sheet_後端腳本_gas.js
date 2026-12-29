@@ -54,6 +54,24 @@ function ensureSheets() {
   return result;
 }
 
+function normalizeYearMonth(value) {
+  if (value === null || value === undefined || value === '') return '';
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM');
+  }
+  let raw = String(value).trim();
+  if (!raw) return '';
+  if (raw.charAt(0) === "'") raw = raw.substring(1).trim();
+  const match = raw.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?/);
+  if (match) {
+    const month = Number(match[2]);
+    if (month >= 1 && month <= 12) {
+      return match[1] + '-' + (month < 10 ? '0' : '') + month;
+    }
+  }
+  return '';
+}
+
 function sheetToObjects(sheet, headers) {
   const lastRow = sheet.getLastRow();
   const lastCol = Math.max(sheet.getLastColumn(), headers.length);
@@ -71,7 +89,9 @@ function sheetToObjects(sheet, headers) {
       headers.forEach((h, fallbackIdx) => {
         const idx = colIndex[h] !== undefined ? colIndex[h] : fallbackIdx;
         let val = idx < row.length ? row[idx] : '';
-        if (val instanceof Date) {
+        if (h === 'lastGeneratedMonth') {
+          val = normalizeYearMonth(val);
+        } else if (val instanceof Date) {
           val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
         }
         obj[h] = val;
@@ -106,10 +126,17 @@ function overwriteSubcategoriesMap(sheet, map) {
 
 function overwriteSheetWithObjects(sheet, headers, items) {
   sheet.clearContents();
+  const monthCol = headers.indexOf('lastGeneratedMonth');
   const rows = [headers];
   items.forEach(item => {
-    rows.push(headers.map(h => (item[h] !== undefined && item[h] !== null) ? item[h] : ''));
+    rows.push(headers.map(h => {
+      if (h === 'lastGeneratedMonth') return normalizeYearMonth(item[h]);
+      return (item[h] !== undefined && item[h] !== null) ? item[h] : '';
+    }));
   });
+  if (monthCol >= 0) {
+    sheet.getRange(1, monthCol + 1, Math.max(rows.length, 1), 1).setNumberFormat('@');
+  }
   sheet.getRange(1, 1, rows.length, headers.length).setValues(rows);
 }
 

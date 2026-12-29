@@ -1989,7 +1989,7 @@
           state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
           state.accounts = Array.isArray(parsed.accounts) && parsed.accounts.length > 0 ? parsed.accounts : DEFAULT_ACCOUNTS;
           state.presets = Array.isArray(parsed.presets) ? parsed.presets : DEFAULT_PRESETS;
-          state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring : [];
+          state.recurring = Array.isArray(parsed.recurring) ? parsed.recurring.map(normalizeRecurringItem) : [];
           state.payables = Array.isArray(parsed.payables) ? parsed.payables : [];
           state.subcategories = mergeSubcategories(parsed.subcategories);
           state.cloudConfigured = parsed.cloudConfigured === true;
@@ -3025,6 +3025,31 @@
       return Math.min(normalizeBillingDay(billingDay), getDaysInMonth(year, month1Based));
     }
 
+    function normalizeYearMonth(value) {
+      if (value == null || value === '') return '';
+      if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+        return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}`;
+      }
+      let raw = String(value).trim();
+      if (!raw) return '';
+      if (raw.charAt(0) === "'") raw = raw.slice(1).trim();
+      const match = raw.match(/^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?/);
+      if (match) {
+        const month = Number(match[2]);
+        if (month >= 1 && month <= 12) {
+          return `${match[1]}-${String(month).padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
+    function normalizeRecurringItem(item) {
+      if (!item || typeof item !== 'object') return item;
+      return Object.assign({}, item, {
+        lastGeneratedMonth: normalizeYearMonth(item.lastGeneratedMonth)
+      });
+    }
+
     function runRecurringEngine(manualNotice = false) {
       const now = new Date();
       const year = now.getFullYear();
@@ -3032,6 +3057,7 @@
       const currentYM = `${year}-${String(m).padStart(2, '0')}`;
       const todayDay = now.getDate();
       let generatedCount = 0;
+      let monthsNormalized = false;
 
       state.recurring.forEach(item => {
         if (item.active === false) return;
@@ -3048,37 +3074,51 @@
           shouldTriggerThisMonth = (m === startM);
         }
 
-        if (shouldTriggerThisMonth && item.lastGeneratedMonth !== currentYM) {
-          const txDate = `${currentYM}-${String(billDay).padStart(2, '0')}`;
-          const acctId = item.accountId || 'acct_card';
-          const amt = Number(item.amount) || 0;
-          const txType = item.type || 'expense';
+        if (!shouldTriggerThisMonth) return;
 
-          state.transactions.unshift({
-            id: 'rec_tx_' + item.id + '_' + currentYM,
-            date: txDate,
-            type: txType,
-            category: item.category || '訂閱固定',
-            amount: amt,
-            accountId: acctId,
-            toAccountId: '',
-            note: `[自動週期] ${item.name}`,
-            source: 'recurring',
-            updatedAt: new Date().toISOString()
-          });
+        const postedMonth = normalizeYearMonth(item.lastGeneratedMonth);
+        const recTxId = 'rec_tx_' + item.id + '_' + currentYM;
+        const alreadyPostedTx = state.transactions.some(tx => tx && tx.id === recTxId);
 
-          applyAccountDelta(acctId, txType, amt, false);
-          item.lastGeneratedMonth = currentYM;
-          item.updatedAt = new Date().toISOString();
-          generatedCount++;
+        if (postedMonth === currentYM || alreadyPostedTx) {
+          if (item.lastGeneratedMonth !== currentYM) {
+            item.lastGeneratedMonth = currentYM;
+            item.updatedAt = new Date().toISOString();
+            monthsNormalized = true;
+          }
+          return;
         }
+
+        const txDate = `${currentYM}-${String(billDay).padStart(2, '0')}`;
+        const acctId = item.accountId || 'acct_card';
+        const amt = Number(item.amount) || 0;
+        const txType = item.type || 'expense';
+
+        state.transactions.unshift({
+          id: recTxId,
+          date: txDate,
+          type: txType,
+          category: item.category || '訂閱固定',
+          amount: amt,
+          accountId: acctId,
+          toAccountId: '',
+          note: `[自動週期] ${item.name}`,
+          source: 'recurring',
+          updatedAt: new Date().toISOString()
+        });
+
+        applyAccountDelta(acctId, txType, amt, false);
+        item.lastGeneratedMonth = currentYM;
+        item.updatedAt = new Date().toISOString();
+        generatedCount++;
       });
 
       if (generatedCount > 0) {
         saveState(true);
         showToast(`已自動入帳 ${generatedCount} 筆到期訂閱`);
-      } else if (manualNotice) {
-        showToast('本月到期週期項目皆已入帳');
+      } else {
+        if (monthsNormalized) saveState(true);
+        if (manualNotice) showToast('本月到期週期項目皆已入帳');
       }
     }
 
@@ -3884,7 +3924,7 @@
             transactions: state.transactions,
             accounts: state.accounts,
             presets: state.presets,
-            recurring: state.recurring,
+            recurring: state.recurring.map(normalizeRecurringItem),
             payables: state.payables,
             subcategories: state.subcategories
           })
@@ -3947,7 +3987,7 @@
               subcategory: Object.prototype.hasOwnProperty.call(p, 'subcategory') ? (p.subcategory || '') : (localPresetSub.get(p.id) || '')
             }));
           }
-          state.recurring = Array.isArray(data.recurring) ? data.recurring : [];
+          state.recurring = Array.isArray(data.recurring) ? data.recurring.map(normalizeRecurringItem) : [];
           state.payables = Array.isArray(data.payables) ? data.payables : [];
           if (data.subcategories && typeof data.subcategories === 'object' && Object.keys(data.subcategories).length > 0) {
             state.subcategories = mergeSubcategories(data.subcategories);
