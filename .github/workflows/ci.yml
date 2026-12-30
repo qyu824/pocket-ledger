@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static-smoke:
+    name: Static smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate manifest.json and icon files
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          const manifestPath = 'manifest.json';
+          let manifest;
+          try {
+            manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+          } catch (err) {
+            console.error(`${manifestPath} is not valid JSON: ${err.message}`);
+            process.exit(1);
+          }
+
+          const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+          if (icons.length === 0) {
+            console.error(`${manifestPath} does not list any icons`);
+            process.exit(1);
+          }
+
+          for (const [index, icon] of icons.entries()) {
+            const src = icon && typeof icon.src === 'string' ? icon.src.trim() : '';
+            if (!src) {
+              console.error(`manifest icons[${index}] is missing src`);
+              process.exit(1);
+            }
+            if (/^[a-z]+:/i.test(src) || src.startsWith('//')) {
+              console.error(`manifest icons[${index}] src must be a local file: ${src}`);
+              process.exit(1);
+            }
+
+            const filePath = path.normalize(src.replace(/^\.\//, ''));
+            if (filePath.startsWith('..') || path.isAbsolute(filePath)) {
+              console.error(`manifest icons[${index}] src escapes the repo: ${src}`);
+              process.exit(1);
+            }
+            if (!fs.existsSync(filePath)) {
+              console.error(`missing icon file referenced by manifest: ${filePath}`);
+              process.exit(1);
+            }
+
+            const stat = fs.statSync(filePath);
+            if (!stat.isFile() || stat.size === 0) {
+              console.error(`icon file is empty or not a file: ${filePath}`);
+              process.exit(1);
+            }
+            console.log(`ok icon ${filePath} (${stat.size} bytes)`);
+          }
+
+          console.log(`manifest.json parsed; ${icons.length} icon(s) present and non-empty`);
+          NODE
+
+      - name: Syntax-check inline scripts in index.html
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const os = require('os');
+          const path = require('path');
+          const { spawnSync } = require('child_process');
+
+          const htmlPath = 'index.html';
+          const html = fs.readFileSync(htmlPath, 'utf8');
+          const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+          const jsTypes = new Set(['', 'text/javascript', 'application/javascript', 'module', 'text/ecmascript', 'application/ecmascript']);
+
+          let match;
+          let checked = 0;
+          while ((match = scriptRe.exec(html)) !== null) {
+            const attrs = match[1] || '';
+            if (/\bsrc\s*=/i.test(attrs)) continue;
+
+            const typeMatch = attrs.match(/\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+            const type = ((typeMatch && (typeMatch[1] || typeMatch[2] || typeMatch[3])) || '').trim().toLowerCase();
+            if (!jsTypes.has(type)) continue;
+
+            const code = match[2];
+            if (!code.trim()) continue;
+
+            const tmp = path.join(os.tmpdir(), `inline-script-${checked}.js`);
+            fs.writeFileSync(tmp, code);
+            const result = spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
+            fs.unlinkSync(tmp);
+
+            if (result.status !== 0) {
+              console.error(`syntax error in ${htmlPath} inline <script> #${checked + 1}`);
+              process.stderr.write(result.stderr || result.stdout || '');
+              process.exit(result.status || 1);
+            }
+            checked += 1;
+            console.log(`ok inline script #${checked}`);
+          }
+
+          if (checked === 0) {
+            console.error(`no inline JavaScript <script> blocks found in ${htmlPath}`);
+            process.exit(1);
+          }
+          console.log(`syntax-checked ${checked} inline script(s) from ${htmlPath}`);
+          NODE
+
+      - name: Syntax-check Google Apps Script backend
+        run: node --check "google_sheet_後端腳本_gas.js"
